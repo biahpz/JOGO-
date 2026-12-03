@@ -4,17 +4,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>IT 3D - O Terror de Derry</title>
+  <title>IT 3D — O Despertar</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <div id="menu" class="screen">
-    <div class="menu-box">
-      <p class="eyebrow">UM PESADELO EM DERRY</p>
-      <h1>IT <span>3D</span></h1>
-      <p class="subtitle">O palhaço está esperando por você...</p>
 
-      <h2>Escolha seu personagem</h2>
+  <section id="menu" class="screen">
+    <div class="menu-panel">
+      <p class="eyebrow">DERRY NUNCA DORME</p>
+      <h1>IT <span>3D</span></h1>
+      <p class="subtitle">Você ouviu alguma coisa no corredor?</p>
+
+      <h2>Escolha quem você será</h2>
+
       <div class="characters">
         <button class="character selected" data-character="Bill">
           <span class="portrait bill"></span><span>Bill</span>
@@ -40,26 +42,32 @@
       </div>
 
       <p id="selectedName">Personagem escolhido: Bill</p>
-      <button class="main-button" data-action="start">COMEÇAR JOGO</button>
-      <p class="instructions">Encontre as 3 chaves e escape da casa.</p>
+      <button class="main-button" data-action="start">COMEÇAR</button>
+      <p class="small-note">Use fones de ouvido para uma experiência melhor.</p>
     </div>
-  </div>
+  </section>
 
   <main id="gameScreen" class="hidden">
     <div id="hud">
-      <div class="hud-title">IT 3D</div>
-      <div class="hud-info">
-        <span id="keyCounter">Chaves: 0/3</span>
-        <span id="gameMessage">Encontre as chaves!</span>
+      <div class="game-logo">IT <span>3D</span></div>
+      <div class="hud-center">
+        <div id="keyCounter">CHAVES: 0/3</div>
+        <div id="gameMessage">Você está acordando...</div>
       </div>
       <button class="small-button" data-action="pause">PAUSAR</button>
     </div>
 
-    <div id="crosshair">+</div>
+    <div id="introText" class="intro-text hidden">
+      <p>23:47 — DERRY</p>
+      <h2>Você acorda com um barulho...</h2>
+    </div>
+
+    <div id="hint" class="hint hidden">WASD para andar · SHIFT para correr</div>
 
     <div id="pauseScreen" class="overlay hidden">
-      <div class="overlay-box">
-        <h2>JOGO PAUSADO</h2>
+      <div class="overlay-panel">
+        <p class="eyebrow">DERRY, MAINE</p>
+        <h2>PAUSADO</h2>
         <button class="main-button" data-action="resume">CONTINUAR</button>
         <button class="secondary-button" data-action="restart">RECOMEÇAR</button>
         <button class="secondary-button" data-action="menu">MENU PRINCIPAL</button>
@@ -67,7 +75,8 @@
     </div>
 
     <div id="endScreen" class="overlay hidden">
-      <div class="overlay-box">
+      <div class="overlay-panel">
+        <p class="eyebrow">O PESADELO</p>
         <h2 id="endTitle">FIM DE JOGO</h2>
         <p id="endText"></p>
         <button class="main-button" data-action="restart">JOGAR NOVAMENTE</button>
@@ -88,39 +97,36 @@
     </div>
   </main>
 
-  
-<script>
-document.addEventListener("click", function(event) {
-  const character = event.target.closest("[data-character]");
+  <script>
+    // Seleção e cliques da interface
+    document.addEventListener("click", function(event) {
+      const character = event.target.closest("[data-character]");
 
-  if (character) {
-    document.querySelectorAll("[data-character]").forEach(button => {
-      button.classList.remove("selected");
+      if (character) {
+        document.querySelectorAll("[data-character]").forEach(button => {
+          button.classList.remove("selected");
+        });
+
+        character.classList.add("selected");
+
+        const name = character.dataset.character;
+        window.selectedCharacter = name;
+        document.querySelector("#selectedName").textContent =
+          "Personagem escolhido: " + name;
+
+        return;
+      }
+
+      const actionButton = event.target.closest("[data-action]");
+
+      if (actionButton) {
+        window.dispatchEvent(new CustomEvent("game-action", {
+          detail: actionButton.dataset.action
+        }));
+      }
     });
+  </script>
 
-    character.classList.add("selected");
-
-    const name = character.dataset.character;
-    document.querySelector("#selectedName").textContent =
-      "Personagem escolhido: " + name;
-
-    window.selectedCharacter = name;
-    return;
-  }
-
-  const actionButton = event.target.closest("[data-action]");
-
-  if (actionButton) {
-    window.dispatchEvent(new CustomEvent("game-action", {
-      detail: actionButton.dataset.action
-    }));
-  }
-});
-</script>
-
-<script type="module" src="./game.js"></script>
-</body>
-</html>
-
+  <script type="module" src="./game.js"></script>
 </body>
 </html>

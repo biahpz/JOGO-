@@ -1,24 +1,35 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
-// ELEMENTOS DA TELA
-const menu = document.querySelector("#menu");
-const gameScreen = document.querySelector("#gameScreen");
-const pauseScreen = document.querySelector("#pauseScreen");
-const endScreen = document.querySelector("#endScreen");
-const selectedName = document.querySelector("#selectedName");
-const keyCounter = document.querySelector("#keyCounter");
-const gameMessage = document.querySelector("#gameMessage");
-const endTitle = document.querySelector("#endTitle");
-const endText = document.querySelector("#endText");
+// ==========================================
+// INTERFACE
+// ==========================================
+
+const $ = selector => document.querySelector(selector);
+
+const menu = $("#menu");
+const gameScreen = $("#gameScreen");
+const pauseScreen = $("#pauseScreen");
+const endScreen = $("#endScreen");
+const introText = $("#introText");
+const hint = $("#hint");
 
 let selectedCharacter = "Bill";
 let gameState = "menu";
-let keysFound = 0;
-let player;
-let enemy;
+let player = null;
+let enemy = null;
 let keys = [];
-let clock = new THREE.Clock();
+let keysFound = 0;
+let introTimer = 0;
+let elapsed = 0;
+
+const held = {
+  forward: false,
+  backward: false,
+  left: false,
+  right: false,
+  run: false
+};
 
 const characterColors = {
   Bill: 0x344b79,
@@ -30,275 +41,451 @@ const characterColors = {
   Stanley: 0x8c8c9b
 };
 
-// CENA 3D
+// ==========================================
+// CENA E CÂMERA
+// ==========================================
+
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x090d17);
-scene.fog = new THREE.FogExp2(0x090d17, 0.012);
+scene.background = new THREE.Color(0x080b13);
+scene.fog = new THREE.FogExp2(0x080b13, 0.018);
 
 const camera = new THREE.PerspectiveCamera(
-  70,
+  68,
   window.innerWidth / window.innerHeight,
   0.1,
-  300
+  180
 );
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({
+  antialias: true
+});
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.7));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.85;
+
 gameScreen.prepend(renderer.domElement);
 
+// ==========================================
 // ILUMINAÇÃO
-scene.add(new THREE.HemisphereLight(0x9baacb, 0x252018, 1.5));
+// ==========================================
 
-const moonLight = new THREE.DirectionalLight(0xc1d1ff, 2);
-moonLight.position.set(-15, 30, 10);
-moonLight.castShadow = true;
-moonLight.shadow.mapSize.set(2048, 2048);
-scene.add(moonLight);
+scene.add(
+  new THREE.HemisphereLight(0x65718a, 0x17100c, 0.45)
+);
 
+const moon = new THREE.DirectionalLight(0x8298c9, 0.75);
+moon.position.set(-8, 15, 7);
+moon.castShadow = true;
+moon.shadow.mapSize.set(1024, 1024);
+scene.add(moon);
+
+const roomLight = new THREE.PointLight(0xffc58a, 1.6, 12);
+roomLight.position.set(-3, 3, 2);
+scene.add(roomLight);
+
+const hallLight = new THREE.PointLight(0x9ba6cf, 0.75, 15);
+hallLight.position.set(0, 3, -17);
+scene.add(hallLight);
+
+const farLight = new THREE.PointLight(0x9b1c29, 0.5, 12);
+farLight.position.set(0, 2.5, -31);
+scene.add(farLight);
+
+// ==========================================
 // MATERIAIS
-const materials = {
-  grass: new THREE.MeshStandardMaterial({ color: 0x17271d }),
-  road: new THREE.MeshStandardMaterial({ color: 0x24252a }),
-  wood: new THREE.MeshStandardMaterial({ color: 0x38271f }),
-  wall: new THREE.MeshStandardMaterial({ color: 0x49413b }),
-  roof: new THREE.MeshStandardMaterial({ color: 0x211b20 }),
-  skin: new THREE.MeshStandardMaterial({ color: 0xd4a27e }),
-  black: new THREE.MeshStandardMaterial({ color: 0x090909 }),
-  white: new THREE.MeshStandardMaterial({ color: 0xe8e1d5 }),
-  red: new THREE.MeshStandardMaterial({ color: 0xa51e28 }),
-  yellow: new THREE.MeshStandardMaterial({
-    color: 0xffc928,
-    emissive: 0x775000
-  })
-};
+// ==========================================
 
-// CRIAR OBJETOS 3D
-function box(width, height, depth, material, x, y, z) {
+function material(color, roughness = 0.85, extra = {}) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness,
+    ...extra
+  });
+}
+
+const wood = material(0x49352b);
+const darkWood = material(0x241a18);
+const wall = material(0x55504b);
+const floorMat = material(0x3b302b);
+const carpetMat = material(0x3d2025);
+const fabric = material(0x6d7582);
+const blanketMat = material(0x313e53);
+const pillowMat = material(0xc3b9a7);
+const skinMat = material(0xc18e70);
+const hairMat = material(0x2c211d);
+const blackMat = material(0x09090c);
+const glassMat = material(0x182a46, 0.2, {
+  emissive: 0x101c38,
+  emissiveIntensity: 0.5
+});
+const goldMat = material(0xd7a844, 0.35, {
+  metalness: 0.65,
+  emissive: 0x593700,
+  emissiveIntensity: 0.4
+});
+
+// ==========================================
+// FERRAMENTAS 3D
+// ==========================================
+
+function addBox(w, h, d, mat, x, y, z, parent = scene) {
   const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(width, height, depth),
-    material
+    new THREE.BoxGeometry(w, h, d),
+    mat
   );
+
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  scene.add(mesh);
+  parent.add(mesh);
   return mesh;
 }
 
-function sphere(radius, material, x, y, z) {
+function addSphere(radius, mat, x, y, z, parent = scene) {
   const mesh = new THREE.Mesh(
     new THREE.SphereGeometry(radius, 20, 16),
-    material
+    mat
   );
+
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
-  scene.add(mesh);
+  parent.add(mesh);
   return mesh;
 }
 
-// CHÃO
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(100, 100),
-  materials.grass
-);
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
+// ==========================================
+// CHÃO E QUARTO
+// ==========================================
 
-// ESTRADA
-box(9, 0.08, 100, materials.road, 0, 0.03, 0);
+addBox(20, 0.35, 19, floorMat, 0, -0.2, 0);
 
-// CASA
-function createHouse() {
-  box(18, 9, 13, materials.wall, 0, 4.5, -31);
-  box(20, 1, 15, materials.roof, 0, 9.2, -31);
+// Tapete
+addBox(8, 0.06, 6, carpetMat, -2, 0.02, 1);
 
-  // Porta
-  box(3, 4.8, 0.4, materials.wood, 0, 2.4, -24.3);
-  box(0.25, 0.25, 0.15, materials.yellow, 1, 2.3, -24.05);
+// Paredes laterais
+addBox(0.35, 7, 19, wall, -10, 3.5, 0);
+addBox(0.35, 7, 19, wall, 10, 3.5, 0);
 
-  // Janelas
-  for (const x of [-6, 6]) {
-    box(2.4, 2.4, 0.2, materials.black, x, 5.5, -24.35);
-    box(0.12, 2.4, 0.1, materials.white, x, 5.5, -24.2);
-    box(2.4, 0.12, 0.1, materials.white, x, 5.5, -24.2);
+// Parede do fundo
+addBox(20, 7, 0.35, wall, 0, 3.5, 9.5);
+
+// Parede da frente com abertura para o corredor
+addBox(8.5, 7, 0.35, wall, -5.75, 3.5, -9.5);
+addBox(8.5, 7, 0.35, wall, 5.75, 3.5, -9.5);
+addBox(3, 1.2, 0.35, wall, 0, 6.4, -9.5);
+
+// Teto
+addBox(20, 0.3, 19, darkWood, 0, 7, 0);
+
+// ==========================================
+// JANELA
+// ==========================================
+
+addBox(4.2, 3.2, 0.18, darkWood, -5.2, 4.1, 9.25);
+addBox(3.7, 2.7, 0.1, glassMat, -5.2, 4.1, 9.12);
+
+addBox(0.12, 2.8, 0.12, darkWood, -5.2, 4.1, 9.02);
+addBox(3.8, 0.12, 0.12, darkWood, -5.2, 4.1, 9.02);
+
+const moonWindowLight = new THREE.PointLight(0x7e9acb, 1.4, 9);
+moonWindowLight.position.set(-5.2, 4, 7.5);
+scene.add(moonWindowLight);
+
+// Cortinas
+const curtainMat = material(0x29242c);
+addBox(0.45, 4.2, 0.25, curtainMat, -7.45, 3.8, 9);
+addBox(0.45, 4.2, 0.25, curtainMat, -2.95, 3.8, 9);
+
+// ==========================================
+// CAMA
+// ==========================================
+
+const bedX = -3;
+const bedZ = 2.4;
+
+addBox(5.2, 0.45, 7.2, darkWood, bedX, 0.55, bedZ);
+addBox(5.4, 1.7, 0.35, wood, bedX, 1.1, bedZ + 3.5);
+
+// Pés da cama
+for (const x of [-5, -1]) {
+  for (const z of [-0.7, 5.5]) {
+    addBox(0.3, 0.7, 0.3, darkWood, x, 0.25, z);
   }
 }
-createHouse();
 
-// ÁRVORES
-function createTree(x, z, scale = 1) {
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.35 * scale, 0.55 * scale, 4 * scale, 8),
-    materials.wood
-  );
-  trunk.position.set(x, 2 * scale, z);
-  trunk.castShadow = true;
-  scene.add(trunk);
+// Colchão
+addBox(4.8, 0.65, 6.7, fabric, bedX, 1.05, bedZ);
 
-  const leaves = new THREE.Mesh(
-    new THREE.ConeGeometry(2.5 * scale, 6 * scale, 8),
-    new THREE.MeshStandardMaterial({ color: 0x10251a })
-  );
-  leaves.position.set(x, 6 * scale, z);
-  leaves.castShadow = true;
-  scene.add(leaves);
-}
+// Travesseiro
+addBox(2.2, 0.32, 1.2, pillowMat, bedX, 1.55, bedZ + 2.3);
 
-for (let i = 0; i < 38; i++) {
-  const x = (Math.random() - 0.5) * 85;
-  const z = (Math.random() - 0.5) * 85;
-  if (Math.abs(x) > 7) createTree(x, z, 0.8 + Math.random() * 0.7);
-}
+// Cobertor
+addBox(4.7, 0.38, 4.1, blanketMat, bedX, 1.5, bedZ - 0.5);
 
-// POSTES DE LUZ
-function createLamp(x, z) {
-  box(0.18, 6, 0.18, materials.black, x, 3, z);
-  const lamp = sphere(0.35, materials.yellow, x, 6.1, z);
-  const light = new THREE.PointLight(0xffc76a, 2, 13);
-  light.position.set(x, 6, z);
+// Dobra do cobertor
+addBox(4.7, 0.15, 0.35, fabric, bedX, 1.7, bedZ + 1.4);
+
+// ==========================================
+// CRIADO-MUDO E LUMINÁRIA
+// ==========================================
+
+addBox(1.7, 1.5, 1.5, wood, -6.7, 0.8, 2.4);
+addBox(1.8, 0.12, 1.6, darkWood, -6.7, 1.6, 2.4);
+
+// Gavetas
+addBox(1.3, 0.35, 0.08, darkWood, -6.7, 1.15, 1.63);
+addBox(1.3, 0.35, 0.08, darkWood, -6.7, 0.65, 1.63);
+
+// Abajur
+addBox(0.18, 1, 0.18, darkWood, -6.7, 2.1, 2.4);
+addSphere(0.55, material(0x9d754a, 0.7, {
+  emissive: 0x6d3510,
+  emissiveIntensity: 0.6
+}), -6.7, 2.8, 2.4);
+
+// ==========================================
+// PORTA DO QUARTO E CORREDOR
+// ==========================================
+
+addBox(3.2, 4.8, 0.18, darkWood, 0, 2.4, -9.35);
+addBox(0.18, 0.18, 0.12, goldMat, 1.15, 2.2, -9.2);
+
+// Corredor
+addBox(0.35, 6, 27, wall, -10, 3, -23);
+addBox(0.35, 6, 27, wall, 10, 3, -23);
+addBox(20, 0.3, 27, darkWood, 0, 6.8, -23);
+addBox(20, 0.3, 27, floorMat, 0, -0.15, -23);
+
+// Tapetes no corredor
+addBox(5, 0.05, 5, carpetMat, 0, 0.02, -16);
+addBox(5, 0.05, 5, carpetMat, 0, 0.02, -25);
+
+// Portas laterais
+addBox(0.18, 4.4, 2.5, darkWood, -9.7, 2.2, -18);
+addBox(0.18, 4.4, 2.5, darkWood, 9.7, 2.2, -27);
+
+// Luzes do corredor
+for (const z of [-13, -21, -29]) {
+  const light = new THREE.PointLight(0x9299b9, 0.55, 9);
+  light.position.set(0, 5.3, z);
   scene.add(light);
 }
-createLamp(-5, 10);
-createLamp(5, -8);
-createLamp(-5, -22);
 
+// ==========================================
+// OBJETOS PARA DAR VIDA AO QUARTO
+// ==========================================
+
+// Quadro na parede
+addBox(2.1, 1.5, 0.12, darkWood, 3.5, 4.5, 9.25);
+addBox(1.8, 1.2, 0.05, material(0x292b36), 3.5, 4.5, 9.15);
+
+// Guarda-roupa
+addBox(3.2, 5.5, 1.5, darkWood, 7.5, 2.75, 6.5);
+addBox(0.12, 5, 0.12, wood, 7.5, 2.75, 5.72);
+addSphere(0.08, goldMat, 6.9, 2.7, 5.65);
+addSphere(0.08, goldMat, 8.1, 2.7, 5.65);
+
+// Cadeira
+addBox(1.3, 0.2, 1.3, wood, 5.7, 1, 1);
+addBox(1.3, 1.8, 0.2, wood, 5.7, 1.8, 1.6);
+for (const x of [5.2, 6.2]) {
+  for (const z of [0.5, 1.5]) {
+    addBox(0.15, 1, 0.15, darkWood, x, 0.5, z);
+  }
+}
+
+// ==========================================
 // PERSONAGEM
-function createCharacter(color) {
+// ==========================================
+
+function createPlayer(color) {
   const group = new THREE.Group();
 
-  const shirt = new THREE.MeshStandardMaterial({ color });
-  const pants = new THREE.MeshStandardMaterial({ color: 0x24242b });
+  const shirt = material(color);
+  const pants = material(0x25242b);
+  const shoes = material(0x111114);
 
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.48, 0.9, 5, 10),
+  // Corpo
+  const torso = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.42, 0.7, 5, 12),
     shirt
   );
-  body.position.y = 1.25;
-  body.castShadow = true;
-  group.add(body);
+  torso.position.y = 1.35;
+  torso.castShadow = true;
+  group.add(torso);
 
+  // Cabeça
   const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.38, 20, 16),
-    materials.skin
+    new THREE.SphereGeometry(0.32, 24, 20),
+    skinMat
   );
-  head.position.y = 2.2;
+  head.position.y = 2.15;
   head.castShadow = true;
   group.add(head);
 
+  // Cabelo
   const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.39, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0x30231d })
+    new THREE.SphereGeometry(0.33, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    hairMat
   );
-  hair.position.y = 2.35;
+  hair.position.y = 2.25;
   group.add(hair);
 
-  for (const x of [-0.22, 0.22]) {
-    const leg = new THREE.Mesh(
-      new THREE.BoxGeometry(0.25, 0.7, 0.3),
-      pants
-    );
-    leg.position.set(x, 0.35, 0);
-    leg.castShadow = true;
-    group.add(leg);
+  // Olhos
+  const eyeMat = material(0x201716);
+
+  for (const x of [-0.12, 0.12]) {
+    addSphere(0.035, eyeMat, x, 2.16, -0.29, group);
   }
 
-  group.position.set(0, 0, 20);
+  // Braços
+  const arms = [];
+
+  for (const x of [-0.55, 0.55]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 1.65, 0);
+
+    const arm = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.13, 0.55, 4, 8),
+      shirt
+    );
+    arm.position.y = -0.38;
+    arm.castShadow = true;
+    pivot.add(arm);
+
+    group.add(pivot);
+    arms.push(pivot);
+  }
+
+  // Pernas
+  const legs = [];
+
+  for (const x of [-0.2, 0.2]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 0.85, 0);
+
+    const leg = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.16, 0.48, 4, 8),
+      pants
+    );
+    leg.position.y = -0.35;
+    leg.castShadow = true;
+    pivot.add(leg);
+
+    const shoe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.27, 0.14, 0.4),
+      shoes
+    );
+    shoe.position.set(0, -0.68, -0.08);
+    pivot.add(shoe);
+
+    group.add(pivot);
+    legs.push(pivot);
+  }
+
+  group.userData.arms = arms;
+  group.userData.legs = legs;
+
   scene.add(group);
   return group;
 }
 
-// PALHAÇO 3D
-function createClown() {
-  const group = new THREE.Group();
+// ==========================================
+// PALHAÇO
+// ==========================================
 
-  const white = new THREE.MeshStandardMaterial({ color: 0xe9e1d7 });
-  const red = new THREE.MeshStandardMaterial({ color: 0x9e101d });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1012 });
+function createClown() {
+  const clown = new THREE.Group();
+
+  const white = material(0xe3d9ce);
+  const red = material(0x981b27);
+  const dark = material(0x170e12);
 
   const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.65, 1.1, 5, 12),
+    new THREE.CapsuleGeometry(0.52, 1, 5, 12),
     white
   );
   body.position.y = 1.25;
-  group.add(body);
+  clown.add(body);
 
   const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.48, 24, 20),
+    new THREE.SphereGeometry(0.43, 24, 20),
     white
   );
-  head.position.y = 2.45;
-  group.add(head);
+  head.position.y = 2.35;
+  clown.add(head);
 
-  // Cabelo vermelho
   for (const side of [-1, 1]) {
-    const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.24, 12, 10),
-      red
-    );
-    hair.position.set(side * 0.48, 2.5, 0);
-    group.add(hair);
+    addSphere(0.23, red, side * 0.4, 2.42, 0, clown);
   }
 
-  // Olhos
-  for (const x of [-0.18, 0.18]) {
-    const eye = new THREE.Mesh(
-      new THREE.SphereGeometry(0.07, 12, 10),
-      dark
-    );
-    eye.position.set(x, 2.5, 0.42);
-    group.add(eye);
+  for (const x of [-0.15, 0.15]) {
+    addSphere(0.065, dark, x, 2.42, -0.38, clown);
   }
 
-  // Nariz
-  const nose = new THREE.Mesh(
-    new THREE.SphereGeometry(0.13, 12, 10),
+  addSphere(0.13, red, 0, 2.24, -0.42, clown);
+
+  const smile = new THREE.Mesh(
+    new THREE.BoxGeometry(0.38, 0.055, 0.04),
     red
   );
-  nose.position.set(0, 2.35, 0.48);
-  group.add(nose);
+  smile.position.set(0, 2.03, -0.39);
+  clown.add(smile);
 
-  // Roupa vermelha
   const collar = new THREE.Mesh(
-    new THREE.TorusGeometry(0.65, 0.13, 8, 20),
+    new THREE.TorusGeometry(0.57, 0.12, 8, 20),
     red
   );
-  collar.position.y = 2;
-  collar.rotation.x = Math.PI / 2;
-  group.add(collar);
+  collar.position.y = 1.95;
+  clown.add(collar);
 
-  group.position.set(15, 0, -5);
-  scene.add(group);
-  return group;
+  for (const x of [-0.55, 0.55]) {
+    const arm = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.13, 0.65, 4, 8),
+      white
+    );
+    arm.position.set(x, 1.3, 0);
+    clown.add(arm);
+  }
+
+  clown.position.set(0, 0, -30);
+  scene.add(clown);
+
+  return clown;
 }
 
+// ==========================================
 // CHAVES
+// ==========================================
+
 function createKey(x, z) {
   const group = new THREE.Group();
 
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.3, 0.09, 10, 20),
-    materials.yellow
+    new THREE.TorusGeometry(0.25, 0.07, 10, 20),
+    goldMat
   );
-  ring.position.y = 1.2;
+  ring.position.y = 1.15;
   group.add(ring);
 
   const shaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.07, 0.07, 0.8, 10),
-    materials.yellow
+    new THREE.CylinderGeometry(0.055, 0.055, 0.7, 10),
+    goldMat
   );
   shaft.rotation.z = Math.PI / 2;
-  shaft.position.set(0.45, 1.2, 0);
+  shaft.position.set(0.4, 1.15, 0);
   group.add(shaft);
 
   const tooth = new THREE.Mesh(
-    new THREE.BoxGeometry(0.15, 0.22, 0.12),
-    materials.yellow
+    new THREE.BoxGeometry(0.13, 0.2, 0.1),
+    goldMat
   );
-  tooth.position.set(0.65, 1.05, 0);
+  tooth.position.set(0.62, 1.05, 0);
   group.add(tooth);
 
   group.position.set(x, 0, z);
@@ -306,64 +493,54 @@ function createKey(x, z) {
   return group;
 }
 
-// COLISÕES SIMPLES
-const obstacles = [
-  { x: 0, z: -31, w: 18, d: 13 },
-  { x: -6, z: 10, w: 1, d: 1 },
-  { x: 5, z: -8, w: 1, d: 1 },
-  { x: -5, z: -22, w: 1, d: 1 }
-];
+// ==========================================
+// COLISÕES BÁSICAS
+// ==========================================
 
 function blocked(x, z) {
-  if (x < -46 || x > 46 || z < -46 || z > 46) return true;
-
-  for (const o of obstacles) {
-    if (
-      Math.abs(x - o.x) < o.w / 2 + 0.7 &&
-      Math.abs(z - o.z) < o.d / 2 + 0.7
-    ) {
-      return true;
-    }
+  if (x < -9 || x > 9 || z > 8.7 || z < -39) {
+    return true;
   }
+
+  // Parede entre quarto e corredor: abertura no meio
+  if (z > -10 && z < -8.8 && Math.abs(x) > 4.2) {
+    return true;
+  }
+
   return false;
 }
 
-// CONTROLES
-const held = {
-  forward: false,
-  backward: false,
-  left: false,
-  right: false,
-  run: false
-};
+// ==========================================
+// CONTROLES DE TECLADO E CELULAR
+// ==========================================
+
+window.addEventListener("keydown", event => {
+  if (event.code === "KeyW" || event.code === "ArrowUp") held.forward = true;
+  if (event.code === "KeyS" || event.code === "ArrowDown") held.backward = true;
+  if (event.code === "KeyA" || event.code === "ArrowLeft") held.left = true;
+  if (event.code === "KeyD" || event.code === "ArrowRight") held.right = true;
+  if (event.code === "ShiftLeft" || event.code === "ShiftRight") held.run = true;
+});
+
+window.addEventListener("keyup", event => {
+  if (event.code === "KeyW" || event.code === "ArrowUp") held.forward = false;
+  if (event.code === "KeyS" || event.code === "ArrowDown") held.backward = false;
+  if (event.code === "KeyA" || event.code === "ArrowLeft") held.left = false;
+  if (event.code === "KeyD" || event.code === "ArrowRight") held.right = false;
+  if (event.code === "ShiftLeft" || event.code === "ShiftRight") held.run = false;
+});
 
 function clearControls() {
-  Object.keys(held).forEach(k => held[k] = false);
+  Object.keys(held).forEach(key => held[key] = false);
 }
-
-window.addEventListener("keydown", e => {
-  if (e.code === "KeyW" || e.code === "ArrowUp") held.forward = true;
-  if (e.code === "KeyS" || e.code === "ArrowDown") held.backward = true;
-  if (e.code === "KeyA" || e.code === "ArrowLeft") held.left = true;
-  if (e.code === "KeyD" || e.code === "ArrowRight") held.right = true;
-  if (e.code === "ShiftLeft" || e.code === "ShiftRight") held.run = true;
-});
-
-window.addEventListener("keyup", e => {
-  if (e.code === "KeyW" || e.code === "ArrowUp") held.forward = false;
-  if (e.code === "KeyS" || e.code === "ArrowDown") held.backward = false;
-  if (e.code === "KeyA" || e.code === "ArrowLeft") held.left = false;
-  if (e.code === "KeyD" || e.code === "ArrowRight") held.right = false;
-  if (e.code === "ShiftLeft" || e.code === "ShiftRight") held.run = false;
-});
 
 document.querySelectorAll("[data-move]").forEach(button => {
   const direction = button.dataset.move;
 
-  button.addEventListener("pointerdown", e => {
-    e.preventDefault();
+  button.addEventListener("pointerdown", event => {
+    event.preventDefault();
     held[direction] = true;
-    button.setPointerCapture(e.pointerId);
+    button.setPointerCapture(event.pointerId);
   });
 
   const release = () => held[direction] = false;
@@ -372,20 +549,24 @@ document.querySelectorAll("[data-move]").forEach(button => {
   button.addEventListener("lostpointercapture", release);
 });
 
-const runButton = document.querySelector("#runButton");
-runButton.addEventListener("pointerdown", e => {
-  e.preventDefault();
+const runButton = $("#runButton");
+
+runButton.addEventListener("pointerdown", event => {
+  event.preventDefault();
   held.run = true;
 });
+
 runButton.addEventListener("pointerup", () => held.run = false);
 runButton.addEventListener("pointercancel", () => held.run = false);
 runButton.addEventListener("lostpointercapture", () => held.run = false);
 
 window.addEventListener("blur", clearControls);
 
-// SELEÇÃO E BOTÕES
+// ==========================================
+// BOTÕES DO JOGO
+// ==========================================
 
-window.addEventListener("game-action", function(event) {
+window.addEventListener("game-action", event => {
   const action = event.detail;
 
   if (action === "start" || action === "restart") {
@@ -398,98 +579,132 @@ window.addEventListener("game-action", function(event) {
   if (action === "menu") goToMenu();
 });
 
-  const characterButton = e.target.closest("[data-character]");
+// ==========================================
+// INICIAR E ANIMAR O DESPERTAR
+// ==========================================
 
-  if (characterButton) {
-    selectedCharacter = characterButton.dataset.character;
-
-    document.querySelectorAll("[data-character]").forEach(button => {
-      button.classList.toggle("selected", button === characterButton);
-    });
-
-    selectedName.textContent = "Personagem escolhido: " + selectedCharacter;
-    return;
-  }
-
-  const actionButton = e.target.closest("[data-action]");
-  if (!actionButton) return;
-
-  const action = actionButton.dataset.action;
-
-  if (action === "start" || action === "restart") startGame();
-  if (action === "pause") pauseGame();
-  if (action === "resume") resumeGame();
-  if (action === "menu") goToMenu();
-});
-
-// INICIAR
 function startGame() {
   if (player) scene.remove(player);
   if (enemy) scene.remove(enemy);
-  keys.forEach(key => scene.remove(key));
-  keys = [];
 
-  player = createCharacter(characterColors[selectedCharacter]);
+  keys.forEach(key => {
+    if (key) scene.remove(key);
+  });
+
+  keys = [];
+  keysFound = 0;
+  elapsed = 0;
+  introTimer = 0;
+
+  player = createPlayer(characterColors[selectedCharacter]);
   enemy = createClown();
 
-  enemy.position.set(15, 0, -5);
+  // Começa deitado na cama
+  player.position.set(-3, 0.75, 2.4);
+  player.rotation.x = Math.PI / 2;
+  player.rotation.y = Math.PI / 2;
 
-  keys.push(createKey(-13, 8));
-  keys.push(createKey(13, -3));
-  keys.push(createKey(7, -19));
+  // Inimigo começa longe, no corredor
+  enemy.position.set(0, 0, -31);
 
-  keysFound = 0;
-  keyCounter.textContent = "Chaves: 0/3";
-  gameMessage.textContent = "Encontre as 3 chaves e escape!";
-  gameState = "playing";
+  keys.push(createKey(-7, -16));
+  keys.push(createKey(7, -23));
+  keys.push(createKey(0, -34));
+
+  $("#keyCounter").textContent = "CHAVES: 0/3";
+  $("#gameMessage").textContent = "Você está acordando...";
 
   menu.classList.add("hidden");
   pauseScreen.classList.add("hidden");
   endScreen.classList.add("hidden");
   gameScreen.classList.remove("hidden");
 
+  introText.classList.remove("hidden");
+  hint.classList.add("hidden");
+
+  gameState = "intro";
   clearControls();
+
+  camera.position.set(-3, 2.2, 5.2);
+  camera.lookAt(-3, 1.2, 2.4);
+
+  roomLight.intensity = 1.6;
   clock.getDelta();
 }
 
-// PAUSAR
+// ==========================================
+// PAUSAR, CONTINUAR E MENU
+// ==========================================
+
 function pauseGame() {
-  if (gameState !== "playing") return;
+  if (gameState !== "playing" && gameState !== "intro") return;
+
   gameState = "paused";
   pauseScreen.classList.remove("hidden");
   clearControls();
 }
 
-// CONTINUAR
 function resumeGame() {
   if (gameState !== "paused") return;
-  gameState = "playing";
+
+  gameState = introTimer < 5 ? "intro" : "playing";
   pauseScreen.classList.add("hidden");
   clock.getDelta();
 }
 
-// MENU
 function goToMenu() {
   gameState = "menu";
   clearControls();
+
   gameScreen.classList.add("hidden");
   pauseScreen.classList.add("hidden");
   endScreen.classList.add("hidden");
   menu.classList.remove("hidden");
 }
 
-// VITÓRIA OU DERROTA
+// ==========================================
+// FIM DE JOGO
+// ==========================================
+
 function finishGame(won) {
+  if (gameState === "won" || gameState === "lost") return;
+
   gameState = won ? "won" : "lost";
   clearControls();
-  endTitle.textContent = won ? "VOCÊ ESCAPOU!" : "O PALHAÇO TE PEGOU!";
-  endText.textContent = won
-    ? "Você encontrou as três chaves e conseguiu escapar de Derry."
-    : "Pennywise encontrou você. Tente novamente!";
+
+  $("#endTitle").textContent = won
+    ? "VOCÊ ESCAPOU"
+    : "ELE ENCONTROU VOCÊ";
+
+  $("#endText").textContent = won
+    ? "Você encontrou as três chaves e conseguiu escapar."
+    : "O palhaço encontrou você no escuro. Tente novamente.";
+
   endScreen.classList.remove("hidden");
 }
 
-// ATUALIZAR JOGADOR
+// ==========================================
+// ANIMAÇÃO DO PERSONAGEM
+// ==========================================
+
+function animateCharacter(moving, running, time) {
+  if (!player) return;
+
+  const amount = moving ? (running ? 0.9 : 0.5) : 0;
+
+  player.userData.legs.forEach((leg, index) => {
+    leg.rotation.x = Math.sin(time * 9 + index * Math.PI) * amount;
+  });
+
+  player.userData.arms.forEach((arm, index) => {
+    arm.rotation.x = Math.sin(time * 9 + index * Math.PI + Math.PI) * amount;
+  });
+}
+
+// ==========================================
+// MOVIMENTO
+// ==========================================
+
 function updatePlayer(delta) {
   let dx = 0;
   let dz = 0;
@@ -500,81 +715,101 @@ function updatePlayer(delta) {
   if (held.right) dx += 1;
 
   const length = Math.hypot(dx, dz);
+  const moving = length > 0;
 
-  if (length > 0) {
+  if (moving) {
     dx /= length;
     dz /= length;
 
-    const speed = held.run ? 10 : 5.5;
+    const speed = held.run ? 6.5 : 3.5;
+
     const nextX = player.position.x + dx * speed * delta;
     const nextZ = player.position.z + dz * speed * delta;
 
-    if (!blocked(nextX, player.position.z)) player.position.x = nextX;
-    if (!blocked(player.position.x, nextZ)) player.position.z = nextZ;
+    if (!blocked(nextX, player.position.z)) {
+      player.position.x = nextX;
+    }
 
-    player.rotation.y = Math.atan2(dx, dz);
+    if (!blocked(player.position.x, nextZ)) {
+      player.position.z = nextZ;
+    }
+
+    player.rotation.y = Math.atan2(dx, -dz);
   }
+
+  animateCharacter(moving, held.run, elapsed);
 }
 
-// ATUALIZAR CÂMERA
+// ==========================================
+// CÂMERA EM TERCEIRA PESSOA
+// ==========================================
+
 function updateCamera(delta) {
   if (!player) return;
 
-  const targetPosition = new THREE.Vector3(
-    player.position.x,
-    6,
-    player.position.z + 9
+  const behind = new THREE.Vector3(
+    Math.sin(player.rotation.y) * 5,
+    3.1,
+    Math.cos(player.rotation.y) * 5
   );
 
-  camera.position.lerp(targetPosition, Math.min(1, delta * 4));
-
-  const lookAt = new THREE.Vector3(
-    player.position.x,
-    1.5,
-    player.position.z - 2
+  const target = new THREE.Vector3(
+    player.position.x + behind.x,
+    player.position.y + behind.y,
+    player.position.z + behind.z
   );
 
-  camera.lookAt(lookAt);
+  camera.position.lerp(target, Math.min(1, delta * 4));
+
+  camera.lookAt(
+    player.position.x,
+    player.position.y + 1.3,
+    player.position.z
+  );
 }
 
-// CHAVES E SAÍDA
+// ==========================================
+// CHAVES E OBJETIVO
+// ==========================================
+
 function updateKeys(delta) {
   keys.forEach((key, index) => {
     if (!key) return;
 
-    key.rotation.y += delta * 2;
-    key.position.y = Math.sin(performance.now() * 0.002 + index) * 0.15;
+    key.rotation.y += delta * 1.8;
+    key.position.y = 0.12 + Math.sin(elapsed * 2 + index) * 0.12;
 
-    const distance = player.position.distanceTo(key.position);
-
-    if (distance < 1.8) {
+    if (player.position.distanceTo(key.position) < 1.6) {
       scene.remove(key);
       keys[index] = null;
       keysFound++;
 
-      keyCounter.textContent = `Chaves: ${keysFound}/3`;
-      gameMessage.textContent = keysFound === 3
-        ? "Vá até a porta da casa!"
+      $("#keyCounter").textContent = `CHAVES: ${keysFound}/3`;
+
+      $("#gameMessage").textContent = keysFound === 3
+        ? "Volte para a saída!"
         : "Você encontrou uma chave!";
     }
   });
 
-  // Porta da casa
-  const nearDoor =
-    Math.abs(player.position.x) < 2.5 &&
-    player.position.z < -22 &&
-    player.position.z > -27;
-
-  if (nearDoor && keysFound === 3) {
+  // A saída fica no final do corredor
+  if (player.position.z < -37 && keysFound === 3) {
     finishGame(true);
-  } else if (nearDoor) {
-    gameMessage.textContent = "Você precisa encontrar as 3 chaves!";
+  } else if (player.position.z < -37) {
+    $("#gameMessage").textContent = "Você ainda precisa das três chaves!";
+    player.position.z = -36.8;
   }
 }
 
-// MOVIMENTO DO PALHAÇO
+// ==========================================
+// PERSEGUIÇÃO
+// ==========================================
+
 function updateEnemy(delta) {
   if (!enemy || !player) return;
+
+  // O palhaço só começa a perseguir quando a criança sai do quarto
+  if (player.position.z > -10) return;
 
   const direction = new THREE.Vector3(
     player.position.x - enemy.position.x,
@@ -587,37 +822,101 @@ function updateEnemy(delta) {
   if (distance > 0.01) {
     direction.normalize();
 
-    const speed = distance < 12 ? 3.8 : 1.5;
+    const speed = held.run ? 2.6 : 2.0;
+
     enemy.position.addScaledVector(direction, speed * delta);
-    enemy.rotation.y = Math.atan2(direction.x, direction.z);
+    enemy.rotation.y = Math.atan2(direction.x, -direction.z);
   }
 
-  if (distance < 1.7) {
+  if (distance < 1.5) {
     finishGame(false);
   }
 }
 
-// ANIMAÇÃO
+// ==========================================
+// INTRODUÇÃO: LEVANTAR DA CAMA
+// ==========================================
+
+function updateIntro(delta) {
+  introTimer += delta;
+
+  const progress = Math.min(introTimer / 5, 1);
+  const smooth = progress * progress * (3 - 2 * progress);
+
+  // O corpo sai da posição deitado e fica em pé
+  player.rotation.x = (Math.PI / 2) * (1 - smooth);
+  player.position.y = 0.75 * (1 - smooth);
+
+  // Câmera se afasta até a visão de jogo
+  const startCamera = new THREE.Vector3(-3, 2.2, 5.2);
+  const endCamera = new THREE.Vector3(-3, 3.2, 7.5);
+
+  camera.position.lerpVectors(startCamera, endCamera, smooth);
+
+  camera.lookAt(
+    player.position.x,
+    1.2,
+    player.position.z
+  );
+
+  if (introTimer > 1.2) {
+    $("#gameMessage").textContent = "Algo fez barulho no corredor...";
+  }
+
+  if (introTimer > 3) {
+    roomLight.intensity = 1.1 + Math.sin(elapsed * 9) * 0.25;
+  }
+
+  if (introTimer >= 5) {
+    gameState = "playing";
+    introText.classList.add("hidden");
+    hint.classList.remove("hidden");
+    $("#gameMessage").textContent = "Explore a casa e encontre as chaves.";
+  }
+}
+
+// ==========================================
+// ANIMAÇÃO PRINCIPAL
+// ==========================================
+
 function animate() {
   requestAnimationFrame(animate);
 
   const delta = Math.min(clock.getDelta(), 0.05);
+  elapsed += delta;
+
+  // Pequena oscilação da luz para criar tensão
+  roomLight.intensity = Math.max(
+    0.65,
+    1.2 + Math.sin(elapsed * 5) * 0.08
+  );
+
+  if (gameState === "intro") {
+    updateIntro(delta);
+  }
 
   if (gameState === "playing") {
     updatePlayer(delta);
+    updateCamera(delta);
     updateKeys(delta);
     updateEnemy(delta);
   }
 
-  if (player) updateCamera(delta);
-
   renderer.render(scene, camera);
 }
+
 animate();
 
-// REDIMENSIONAR TELA
+// ==========================================
+// AJUSTAR TELA
+// ==========================================
+
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+  );
 });
