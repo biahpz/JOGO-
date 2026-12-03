@@ -4,100 +4,133 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IT: Fuja da Casa</title>
+    <title>IT - The Haunted House</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-    <!-- MENU INICIAL -->
     <section id="menu" class="screen">
-        <div class="menu-content">
-            <p class="subtitle">UM PESADELO EM DERRY</p>
-            <h1>IT: FUJA DA CASA</h1>
-            <p class="description">
-                Você está preso na casa do palhaço.
-                Encontre as três chaves e escape antes que ele encontre você.
+        <div class="menu-panel">
+            <p class="eyebrow">WELCOME TO DERRY</p>
+            <h1>IT</h1>
+            <h2>THE HAUNTED HOUSE</h2>
+
+            <p class="intro">
+                Você entrou na casa errada.
+                Encontre as três chaves e escape.
+                Não deixe que ELE encontre você.
             </p>
 
-            <h2>Escolha seu personagem</h2>
+            <h3>ESCOLHA SEU PERSONAGEM</h3>
 
-            <div class="characters">
+            <div class="character-grid">
                 <button class="character selected" data-character="Bill">
-                    <span>👦</span>Bill
+                    <span class="portrait bill"></span>
+                    <span>Bill</span>
                 </button>
+
                 <button class="character" data-character="Beverly">
-                    <span>👧</span>Beverly
+                    <span class="portrait beverly"></span>
+                    <span>Beverly</span>
                 </button>
+
                 <button class="character" data-character="Ben">
-                    <span>👦</span>Ben
+                    <span class="portrait ben"></span>
+                    <span>Ben</span>
                 </button>
+
                 <button class="character" data-character="Richie">
-                    <span>🤓</span>Richie
+                    <span class="portrait richie"></span>
+                    <span>Richie</span>
                 </button>
+
                 <button class="character" data-character="Eddie">
-                    <span>😷</span>Eddie
+                    <span class="portrait eddie"></span>
+                    <span>Eddie</span>
                 </button>
+
                 <button class="character" data-character="Mike">
-                    <span>👦🏿</span>Mike
+                    <span class="portrait mike"></span>
+                    <span>Mike</span>
                 </button>
+
                 <button class="character" data-character="Stanley">
-                    <span>👦</span>Stanley
+                    <span class="portrait stanley"></span>
+                    <span>Stanley</span>
                 </button>
             </div>
 
-            <button id="startButton" class="start-button">
-                ENTRAR NA CASA
+            <button id="startButton" class="main-button">
+                COMEÇAR JOGO
             </button>
 
-            <p class="warning">CUIDADO: ELE ESTÁ OBSERVANDO.</p>
+            <p class="menu-warning">ELE ESTÁ ESPERANDO POR VOCÊ.</p>
         </div>
     </section>
 
-    <!-- TELA DO JOGO -->
     <section id="gameScreen" class="screen hidden">
 
-        <header class="game-header">
+        <header class="hud">
             <div>
-                <h2>IT: FUJA DA CASA</h2>
-                <p id="playerName">Personagem: Bill</p>
+                <strong>IT: THE HAUNTED HOUSE</strong>
+                <small id="playerLabel">Personagem: Bill</small>
             </div>
 
-            <div class="objectives">
-                <span id="keyCounter">🔑 Chaves: 0/3</span>
-                <span id="noiseStatus">🔊 Silêncio</span>
+            <div class="stats">
+                <span id="keyCounter">CHAVES: 0/3</span>
+                <span id="noiseStatus">SILÊNCIO</span>
             </div>
         </header>
 
-        <main class="game-container">
+        <main class="game-area">
             <canvas id="gameCanvas"></canvas>
 
             <div id="message" class="message">
-                Encontre as três chaves e escape!
+                Encontre as chaves e escape da casa.
             </div>
 
-            <div id="scare" class="scare hidden">
-                <h1>ELE TE ENCONTROU!</h1>
-                <p>Você não conseguiu escapar...</p>
-                <button onclick="restartGame()">TENTAR NOVAMENTE</button>
+            <div id="pauseScreen" class="overlay hidden">
+                <div class="overlay-panel">
+                    <h2>JOGO PAUSADO</h2>
+                    <button id="resumeButton" class="main-button">CONTINUAR</button>
+                    <button id="pauseRestartButton" class="secondary-button">REINICIAR</button>
+                    <button id="pauseExitButton" class="secondary-button">MENU PRINCIPAL</button>
+                </div>
             </div>
 
-            <div id="victory" class="victory hidden">
-                <h1>VOCÊ ESCAPOU!</h1>
-                <p>Mas será que realmente acabou?</p>
-                <button onclick="restartGame()">JOGAR NOVAMENTE</button>
+            <div id="endScreen" class="overlay hidden">
+                <div class="overlay-panel">
+                    <h1 id="endTitle">FIM DE JOGO</h1>
+                    <p id="endDescription"></p>
+                    <button id="restartButton" class="main-button">JOGAR NOVAMENTE</button>
+                    <button id="menuButton" class="secondary-button">MENU PRINCIPAL</button>
+                </div>
+            </div>
+
+            <div class="mobile-controls" id="mobileControls">
+                <div class="dpad">
+                    <button data-move="up">▲</button>
+                    <div>
+                        <button data-move="left">◀</button>
+                        <button data-move="down">▼</button>
+                        <button data-move="right">▶</button>
+                    </div>
+                </div>
+
+                <div class="action-pad">
+                    <button id="mobileRun">CORRER</button>
+                    <button id="mobileInteract">INTERAGIR</button>
+                    <button id="mobileLight">LANTERNA</button>
+                </div>
             </div>
         </main>
 
-        <footer class="controls">
-            <div>
-                <strong>CONTROLES</strong>
-                <p>W A S D ou setas: movimentar</p>
-                <p>SHIFT: correr</p>
-                <p>E: interagir / esconder</p>
-                <p>F: ligar ou desligar lanterna</p>
-            </div>
-
-            <button id="exitButton">SAIR DO JOGO</button>
+        <footer class="game-footer">
+            <span>WASD / SETAS: MOVIMENTAR</span>
+            <span>SHIFT: CORRER</span>
+            <span>E: INTERAGIR</span>
+            <span>F: LANTERNA</span>
+            <button id="pauseButton">PAUSAR</button>
         </footer>
 
     </section>

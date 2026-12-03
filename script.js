@@ -2,180 +2,192 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-const menu = document.getElementById("menu");
-const gameScreen = document.getElementById("gameScreen");
-const message = document.getElementById("message");
+const $ = id => document.getElementById(id);
+
+const menu = $("menu");
+const gameScreen = $("gameScreen");
+const message = $("message");
 
 let selectedCharacter = "Bill";
 let running = false;
-let keysPressed = {};
-let collectedKeys = 0;
+let paused = false;
+let finished = false;
 let flashlight = true;
 let hidden = false;
-let gameOver = false;
+let collected = 0;
 let lastTime = 0;
-let noise = false;
+let messageTimer = null;
+
+const pressed = {};
+const mobile = {};
+
+const world = { width: 1600, height: 1100 };
+
 let camera = { x: 0, y: 0 };
 
-const world = {
-    width: 1800,
-    height: 1200
+const characters = {
+    Bill:     { skin: "#d7a17d", hair: "#56372a", shirt: "#a83b32", pants: "#343e4b", style: 0 },
+    Beverly:  { skin: "#e6b18e", hair: "#9a4c2d", shirt: "#8a3d37", pants: "#403d42", style: 1 },
+    Ben:      { skin: "#e1b28e", hair: "#9a7956", shirt: "#8b9c9b", pants: "#343e4b", style: 2 },
+    Richie:   { skin: "#e6b58f", hair: "#493024", shirt: "#344b64", pants: "#353535", style: 3 },
+    Eddie:    { skin: "#e4b18c", hair: "#b58a4e", shirt: "#b7a48a", pants: "#3c414a", style: 4 },
+    Mike:     { skin: "#8c563d", hair: "#211913", shirt: "#88734d", pants: "#30353a", style: 5 },
+    Stanley:  { skin: "#e7b996", hair: "#493329", shirt: "#a5a5a0", pants: "#39434a", style: 6 }
 };
 
 const player = {
-    x: 160,
-    y: 180,
-    radius: 13,
-    speed: 175,
-    color: "#4288bd"
+    x: 110,
+    y: 110,
+    radius: 12,
+    speed: 145,
+    angle: 0,
+    moving: false
 };
 
 const clown = {
-    x: 1450,
-    y: 850,
-    radius: 19,
-    speed: 85,
-    direction: 1,
+    x: 1320,
+    y: 800,
+    radius: 17,
+    speed: 65,
     alert: false,
-    targetX: 1450,
-    targetY: 850
+    targetX: 1320,
+    targetY: 800,
+    patrolIndex: 0
 };
 
-// PAREDES DA CASA
+// MAPA E PAREDES
+// As aberturas nas paredes são portas e corredores.
+
 const walls = [
-    {x: 0, y: 0, w: 1800, h: 35},
-    {x: 0, y: 1165, w: 1800, h: 35},
-    {x: 0, y: 0, w: 35, h: 1200},
-    {x: 1765, y: 0, w: 35, h: 1200},
+    {x: 0, y: 0, w: 1600, h: 25},
+    {x: 0, y: 1075, w: 1600, h: 25},
+    {x: 0, y: 0, w: 25, h: 1100},
+    {x: 1575, y: 0, w: 25, h: 1100},
 
-    {x: 570, y: 35, w: 25, h: 400},
-    {x: 570, y: 520, w: 25, h: 250},
+    // Divisões superiores
+    {x: 500, y: 25, w: 20, h: 280},
+    {x: 500, y: 365, w: 20, h: 180},
 
-    {x: 1120, y: 35, w: 25, h: 380},
-    {x: 1120, y: 500, w: 25, h: 350},
+    {x: 1050, y: 25, w: 20, h: 260},
+    {x: 1050, y: 345, w: 20, h: 250},
 
-    {x: 35, y: 430, w: 535, h: 25},
-    {x: 595, y: 430, w: 250, h: 25},
-    {x: 920, y: 430, w: 200, h: 25},
+    // Corredores horizontais
+    {x: 25, y: 545, w: 400, h: 20},
+    {x: 490, y: 545, w: 270, h: 20},
+    {x: 830, y: 545, w: 745, h: 20},
 
-    {x: 845, y: 430, w: 25, h: 300},
-    {x: 845, y: 780, w: 25, h: 385},
+    // Divisão central
+    {x: 760, y: 545, w: 20, h: 180},
+    {x: 760, y: 810, w: 20, h: 265},
 
-    {x: 1145, y: 850, w: 620, h: 25},
+    // Quartos inferiores
+    {x: 350, y: 565, w: 20, h: 250},
+    {x: 350, y: 875, w: 20, h: 200},
 
-    {x: 300, y: 700, w: 25, h: 300},
-    {x: 300, y: 1050, w: 25, h: 115},
+    {x: 1150, y: 565, w: 20, h: 200},
+    {x: 1150, y: 825, w: 20, h: 250},
 
-    {x: 1145, y: 850, w: 25, h: 315}
+    // Paredes laterais do corredor
+    {x: 25, y: 850, w: 325, h: 20},
+    {x: 370, y: 850, w: 390, h: 20},
+    {x: 780, y: 850, w: 370, h: 20},
+    {x: 1170, y: 850, w: 405, h: 20}
 ];
 
-// CHAVES
-const keys = [
-    {x: 420, y: 250, collected: false},
-    {x: 990, y: 620, collected: false},
-    {x: 1450, y: 1040, collected: false}
-];
+// Objetos
+let keys = [];
+let hidingSpots = [];
+let challenges = [];
 
-// ESCONDERIJOS
-const hidingSpots = [
-    {x: 240, y: 340, w: 65, h: 45},
-    {x: 760, y: 250, w: 65, h: 45},
-    {x: 1350, y: 570, w: 65, h: 45}
-];
+const exit = { x: 1500, y: 1015 };
 
-// OBJETOS DE DESAFIO
-const challenges = [
-    {
-        x: 430,
-        y: 610,
-        completed: false,
-        text: "Você encontrou uma pista antiga. A senha está escondida no quarto!"
-    },
-    {
-        x: 990,
-        y: 980,
-        completed: false,
-        text: "Você encontrou um mecanismo enferrujado. Pressione E para ativá-lo!"
-    }
-];
+// Preparar o jogo
+function prepareWorld() {
+    keys = [
+        { x: 400, y: 200, collected: false },
+        { x: 900, y: 700, collected: false },
+        { x: 1350, y: 980, collected: false }
+    ];
 
-// SAÍDA
-const exit = {
-    x: 1690,
-    y: 1080,
-    radius: 35
-};
+    hidingSpots = [
+        { x: 260, y: 300, w: 75, h: 55 },
+        { x: 830, y: 200, w: 75, h: 55 },
+        { x: 1250, y: 680, w: 75, h: 55 }
+    ];
 
-// SELEÇÃO DOS PERSONAGENS
+    challenges = [
+        { x: 250, y: 720, done: false, name: "Pista encontrada! Um bilhete indica o caminho para a saída." },
+        { x: 1000, y: 970, done: false, name: "Você ativou o mecanismo da porta!" }
+    ];
+}
+
+// SELEÇÃO DE PERSONAGEM
 document.querySelectorAll(".character").forEach(button => {
     button.addEventListener("click", () => {
-        document.querySelectorAll(".character").forEach(b => {
-            b.classList.remove("selected");
+        selectedCharacter = button.dataset.character;
+
+        document.querySelectorAll(".character").forEach(item => {
+            item.classList.remove("selected");
         });
 
         button.classList.add("selected");
-        selectedCharacter = button.dataset.character;
     });
 });
 
-// INICIAR
-document.getElementById("startButton").addEventListener("click", () => {
-    startGame();
-});
+// INICIAR JOGO
+$("startButton").addEventListener("click", startGame);
 
 function startGame() {
     menu.classList.add("hidden");
     gameScreen.classList.remove("hidden");
 
-    document.getElementById("playerName").textContent =
+    $("playerLabel").textContent =
         "Personagem: " + selectedCharacter;
 
     resetGame();
     resizeCanvas();
 
+    paused = false;
+    finished = false;
     running = true;
     lastTime = performance.now();
-    requestAnimationFrame(gameLoop);
 
-    showMessage("Encontre as três chaves. Não deixe IT te encontrar!");
+    showMessage("Você está dentro da casa. Encontre as três chaves!");
+
+    requestAnimationFrame(loop);
 }
 
+// REINICIAR
 function resetGame() {
-    player.x = 160;
-    player.y = 180;
+    player.x = 110;
+    player.y = 110;
+    player.angle = 0;
 
-    clown.x = 1450;
-    clown.y = 850;
+    clown.x = 1320;
+    clown.y = 800;
     clown.alert = false;
-    clown.targetX = 1450;
-    clown.targetY = 850;
+    clown.patrolIndex = 0;
 
-    collectedKeys = 0;
+    collected = 0;
     flashlight = true;
     hidden = false;
-    noise = false;
-    gameOver = false;
 
-    keys.forEach(key => key.collected = false);
+    Object.keys(pressed).forEach(k => pressed[k] = false);
+    Object.keys(mobile).forEach(k => mobile[k] = false);
 
-    challenges.forEach(challenge => {
-        challenge.completed = false;
-    });
+    prepareWorld();
 
-    document.getElementById("keyCounter").textContent =
-        "🔑 Chaves: 0/3";
+    $("keyCounter").textContent = "CHAVES: 0/3";
+    $("noiseStatus").textContent = "SILÊNCIO";
 
-    document.getElementById("noiseStatus").textContent =
-        "🔊 Silêncio";
-
-    document.getElementById("scare").classList.add("hidden");
-    document.getElementById("victory").classList.add("hidden");
+    $("endScreen").classList.add("hidden");
+    $("pauseScreen").classList.add("hidden");
 }
 
 // TAMANHO DA TELA
 function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     canvas.width = Math.round(rect.width * dpr);
     canvas.height = Math.round(rect.height * dpr);
@@ -189,112 +201,140 @@ window.addEventListener("resize", resizeCanvas);
 window.addEventListener("keydown", event => {
     const key = event.key.toLowerCase();
 
-    if (["w", "a", "s", "d", "arrowup",
-         "arrowdown", "arrowleft", "arrowright",
-         "shift", " "].includes(key)) {
+    if (["w", "a", "s", "d", "arrowup", "arrowdown",
+        "arrowleft", "arrowright", "shift", " "].includes(key)) {
         event.preventDefault();
     }
 
-    keysPressed[key] = true;
-
-    if (key === "f" && running && !gameOver) {
-        flashlight = !flashlight;
+    if (key === "escape" && running && !finished) {
+        togglePause();
+        return;
     }
 
-    if (key === "e" && running && !gameOver) {
-        interact();
-    }
+    if (event.repeat) return;
+
+    pressed[key] = true;
+
+    if (!running || paused || finished) return;
+
+    if (key === "e") interact();
+    if (key === "f") toggleFlashlight();
 });
 
 window.addEventListener("keyup", event => {
-    keysPressed[event.key.toLowerCase()] = false;
+    pressed[event.key.toLowerCase()] = false;
 });
 
+window.addEventListener("blur", () => {
+    Object.keys(pressed).forEach(key => pressed[key] = false);
+    Object.keys(mobile).forEach(key => mobile[key] = false);
+});
+
+// CONTROLES MOBILE
+document.querySelectorAll("[data-move]").forEach(button => {
+    const direction = button.dataset.move;
+
+    button.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        mobile[direction] = true;
+        button.setPointerCapture(event.pointerId);
+    });
+
+    const release = () => mobile[direction] = false;
+
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("lostpointercapture", release);
+});
+
+$("mobileRun").addEventListener("pointerdown", () => {
+    mobile.run = true;
+});
+$("mobileRun").addEventListener("pointerup", () => {
+    mobile.run = false;
+});
+$("mobileRun").addEventListener("pointercancel", () => {
+    mobile.run = false;
+});
+
+$("mobileInteract").addEventListener("click", interact);
+$("mobileLight").addEventListener("click", toggleFlashlight);
+
 // COLISÃO
-function collides(x, y, radius) {
-    return walls.some(wall => {
-        const closestX = Math.max(
-            wall.x,
-            Math.min(x, wall.x + wall.w)
-        );
+function collision(x, y, radius) {
+    return walls.some(w => {
+        const cx = Math.max(w.x, Math.min(x, w.x + w.w));
+        const cy = Math.max(w.y, Math.min(y, w.y + w.h));
 
-        const closestY = Math.max(
-            wall.y,
-            Math.min(y, wall.y + wall.h)
-        );
-
-        const dx = x - closestX;
-        const dy = y - closestY;
-
-        return dx * dx + dy * dy < radius * radius;
+        return Math.hypot(x - cx, y - cy) < radius;
     });
 }
 
-function movePlayer(dx, dy) {
-    if (!collides(player.x + dx, player.y, player.radius)) {
-        player.x += dx;
+// MOVIMENTAÇÃO
+function moveEntity(entity, dx, dy) {
+    if (!collision(entity.x + dx, entity.y, entity.radius)) {
+        entity.x += dx;
     }
 
-    if (!collides(player.x, player.y + dy, player.radius)) {
-        player.y += dy;
+    if (!collision(entity.x, entity.y + dy, entity.radius)) {
+        entity.y += dy;
     }
 }
 
-// MOVIMENTAÇÃO
-function updatePlayer(delta) {
-    if (hidden) return;
+function updatePlayer(dt) {
+    if (hidden) {
+        player.moving = false;
+        return;
+    }
 
     let dx = 0;
     let dy = 0;
 
-    if (keysPressed["w"] || keysPressed["arrowup"]) dy--;
-    if (keysPressed["s"] || keysPressed["arrowdown"]) dy++;
-    if (keysPressed["a"] || keysPressed["arrowleft"]) dx--;
-    if (keysPressed["d"] || keysPressed["arrowright"]) dx++;
+    if (pressed.w || pressed.arrowup || mobile.up) dy--;
+    if (pressed.s || pressed.arrowdown || mobile.down) dy++;
+    if (pressed.a || pressed.arrowleft || mobile.left) dx--;
+    if (pressed.d || pressed.arrowright || mobile.right) dx++;
 
     const moving = dx !== 0 || dy !== 0;
-    const sprinting = keysPressed["shift"];
+    const sprint = pressed.shift || mobile.run;
 
-    const speed = sprinting ? 275 : player.speed;
+    player.moving = moving;
 
-    if (moving) {
-        const length = Math.hypot(dx, dy);
-
-        dx = dx / length * speed * delta;
-        dy = dy / length * speed * delta;
-
-        movePlayer(dx, dy);
+    if (!moving) {
+        $("noiseStatus").textContent = "SILÊNCIO";
+        return;
     }
 
-    noise = moving && sprinting;
+    const length = Math.hypot(dx, dy);
+    dx /= length;
+    dy /= length;
 
-    document.getElementById("noiseStatus").textContent =
-        noise ? "🔊 Muito barulho!" : "🔊 Silêncio";
+    player.angle = Math.atan2(dy, dx);
 
-    collectKeys();
+    const speed = sprint ? 235 : player.speed;
+
+    moveEntity(player, dx * speed * dt, dy * speed * dt);
+
+    $("noiseStatus").textContent =
+        sprint ? "FAZENDO BARULHO!" : "PASSOS";
 }
 
 // PEGAR CHAVES
-function collectKeys() {
+function updateKeys() {
     keys.forEach(key => {
         if (key.collected) return;
 
-        const distance = Math.hypot(
-            player.x - key.x,
-            player.y - key.y
-        );
-
-        if (distance < 35) {
+        if (Math.hypot(player.x - key.x, player.y - key.y) < 30) {
             key.collected = true;
-            collectedKeys++;
+            collected++;
 
-            document.getElementById("keyCounter").textContent =
-                `🔑 Chaves: ${collectedKeys}/3`;
+            $("keyCounter").textContent =
+                `CHAVES: ${collected}/3`;
 
             showMessage("Você encontrou uma chave!");
 
-            if (collectedKeys === 3) {
-                showMessage("As três chaves foram encontradas! Vá até a saída!");
+            if (collected === 3) {
+                showMessage("Todas as chaves encontradas! Vá até a porta de saída!");
             }
         }
     });
@@ -302,71 +342,100 @@ function collectKeys() {
 
 // INTERAÇÃO
 function interact() {
+    if (!running || paused || finished) return;
+
     if (hidden) {
         hidden = false;
-        showMessage("Você saiu do esconderijo!");
+        showMessage("Você saiu do esconderijo.");
         return;
     }
 
     for (const spot of hidingSpots) {
-        const distance = Math.hypot(
-            player.x - (spot.x + spot.w / 2),
-            player.y - (spot.y + spot.h / 2)
-        );
+        const x = spot.x + spot.w / 2;
+        const y = spot.y + spot.h / 2;
 
-        if (distance < 65) {
+        if (Math.hypot(player.x - x, player.y - y) < 75) {
             hidden = true;
-            showMessage("Você está escondido. Aguarde o perigo passar!");
+            showMessage("Você está escondido! Não faça barulho.");
             return;
         }
     }
 
     for (const challenge of challenges) {
-        if (challenge.completed) continue;
+        if (challenge.done) continue;
 
-        const distance = Math.hypot(
+        if (Math.hypot(
             player.x - challenge.x,
             player.y - challenge.y
-        );
-
-        if (distance < 60) {
-            challenge.completed = true;
-            showMessage(challenge.text);
+        ) < 65) {
+            challenge.done = true;
+            showMessage(challenge.name);
             return;
         }
     }
 
-    showMessage("Não há nada para interagir aqui.");
+    showMessage("Não existe nada para interagir aqui.");
 }
 
-// IA DO PALHAÇO
-function updateClown(delta) {
-    if (hidden || gameOver) return;
+// LANTERNA
+function toggleFlashlight() {
+    if (!running || paused || finished) return;
+
+    flashlight = !flashlight;
+    showMessage(flashlight ? "Lanterna ligada." : "Lanterna desligada.");
+}
+
+// IA DO PENNYWISE
+const patrol = [
+    { x: 1320, y: 800 },
+    { x: 1400, y: 700 },
+    { x: 1300, y: 620 },
+    { x: 900, y: 600 },
+    { x: 900, y: 800 },
+    { x: 1200, y: 980 }
+];
+
+function hasLineOfSight(x1, y1, x2, y2) {
+    const distance = Math.hypot(x2 - x1, y2 - y1);
+    const steps = Math.ceil(distance / 12);
+
+    for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const x = x1 + (x2 - x1) * t;
+        const y = y1 + (y2 - y1) * t;
+
+        if (collision(x, y, 3)) return false;
+    }
+
+    return true;
+}
+
+function updateClown(dt) {
+    if (hidden) return;
 
     const distance = Math.hypot(
         player.x - clown.x,
         player.y - clown.y
     );
 
-    const detectionDistance = noise ? 480 : 220;
+    const visible = hasLineOfSight(
+        clown.x, clown.y, player.x, player.y
+    );
 
-    if (distance < detectionDistance) {
+    const sprinting = pressed.shift || mobile.run;
+
+    const detected = visible && distance < (
+        sprinting ? 390 : 230
+    );
+
+    if (detected) {
         clown.alert = true;
         clown.targetX = player.x;
         clown.targetY = player.y;
     } else {
         clown.alert = false;
 
-        // Patrulha pela casa
-        const patrolPoints = [
-            {x: 1450, y: 850},
-            {x: 1450, y: 1050},
-            {x: 1250, y: 1000},
-            {x: 1300, y: 600},
-            {x: 1500, y: 600}
-        ];
-
-        const point = patrolPoints[clown.direction];
+        const point = patrol[clown.patrolIndex];
 
         clown.targetX = point.x;
         clown.targetY = point.y;
@@ -374,33 +443,26 @@ function updateClown(delta) {
         if (Math.hypot(
             clown.x - point.x,
             clown.y - point.y
-        ) < 20) {
-            clown.direction =
-                (clown.direction + 1) % patrolPoints.length;
+        ) < 25) {
+            clown.patrolIndex =
+                (clown.patrolIndex + 1) % patrol.length;
         }
     }
 
     const dx = clown.targetX - clown.x;
     const dy = clown.targetY - clown.y;
-
     const length = Math.hypot(dx, dy);
 
     if (length > 1) {
-        const speed = clown.alert ? 145 : clown.speed;
+        const speed = clown.alert ? 125 : 65;
 
-        const moveX = dx / length * speed * delta;
-        const moveY = dy / length * speed * delta;
+        const mx = dx / length * speed * dt;
+        const my = dy / length * speed * dt;
 
-        if (!collides(clown.x + moveX, clown.y, clown.radius)) {
-            clown.x += moveX;
-        }
-
-        if (!collides(clown.x, clown.y + moveY, clown.radius)) {
-            clown.y += moveY;
-        }
+        moveEntity(clown, mx, my);
     }
 
-    if (distance < 30 && !hidden) {
+    if (distance < 27 && !hidden) {
         loseGame();
     }
 }
@@ -412,107 +474,307 @@ function updateCamera() {
 
     camera.x = Math.max(
         0,
-        Math.min(
-            world.width - width,
-            player.x - width / 2
-        )
+        Math.min(world.width - width, player.x - width / 2)
     );
 
     camera.y = Math.max(
         0,
-        Math.min(
-            world.height - height,
-            player.y - height / 2
-        )
+        Math.min(world.height - height, player.y - height / 2)
     );
 }
 
-// DESENHAR A CASA
-function drawHouse() {
-    ctx.fillStyle = "#24201c";
+// TEXTURAS DO CENÁRIO
+function drawFloor() {
+    ctx.fillStyle = "#35291f";
     ctx.fillRect(0, 0, world.width, world.height);
 
-    // Pisos
-    ctx.fillStyle = "#46372c";
+    for (let y = 25; y < world.height; y += 70) {
+        for (let x = 25; x < world.width; x += 110) {
+            const variation = (Math.floor(x / 110) + Math.floor(y / 70)) % 2;
 
-    for (let x = 35; x < world.width; x += 100) {
-        for (let y = 35; y < world.height; y += 100) {
-            ctx.fillStyle =
-                (Math.floor(x / 100) + Math.floor(y / 100)) % 2
-                ? "#45352b"
-                : "#382b23";
+            ctx.fillStyle = variation ? "#49372a" : "#3e3026";
+            ctx.fillRect(x, y, 108, 68);
 
-            ctx.fillRect(x, y, 98, 98);
+            ctx.strokeStyle = "rgba(0,0,0,.3)";
+            ctx.strokeRect(x, y, 108, 68);
         }
     }
 
-    // Tapetes
-    ctx.fillStyle = "#351b20";
-    ctx.fillRect(90, 80, 350, 260);
-    ctx.fillRect(920, 520, 160, 230);
+    // Manchas e desgaste
+    for (let i = 0; i < 100; i++) {
+        const x = (i * 173) % world.width;
+        const y = (i * 251) % world.height;
 
-    // Paredes
-    walls.forEach(wall => {
-        ctx.fillStyle = "#171311";
-        ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
-
-        ctx.strokeStyle = "#655044";
-        ctx.lineWidth = 3;
-        ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
-    });
-
-    // Móveis
-    drawFurniture(100, 110, 110, 55);
-    drawFurniture(360, 120, 130, 65);
-    drawFurniture(680, 90, 120, 55);
-    drawFurniture(1300, 150, 170, 65);
-    drawFurniture(950, 900, 110, 65);
-
-    // Escadaria
-    ctx.fillStyle = "#795b43";
-
-    for (let i = 0; i < 8; i++) {
-        ctx.fillRect(650, 850 + i * 28, 130, 22);
+        ctx.fillStyle = "rgba(15,8,5,.12)";
+        ctx.beginPath();
+        ctx.ellipse(x, y, 15 + i % 25, 6 + i % 12, i, 0, Math.PI * 2);
+        ctx.fill();
     }
-
-    // Saída
-    ctx.fillStyle = "#40251a";
-    ctx.fillRect(exit.x - 35, exit.y - 40, 70, 80);
-
-    ctx.strokeStyle = "#d6a13c";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(exit.x - 35, exit.y - 40, 70, 80);
-
-    ctx.fillStyle = "white";
-    ctx.font = "16px Arial";
-    ctx.fillText("SAÍDA", exit.x - 23, exit.y + 58);
 }
 
-function drawFurniture(x, y, w, h) {
-    ctx.fillStyle = "#21130f";
+// PAREDES
+function drawWalls() {
+    walls.forEach(w => {
+        ctx.fillStyle = "#211814";
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+
+        ctx.fillStyle = "#503b2e";
+
+        if (w.w > w.h) {
+            ctx.fillRect(w.x, w.y, w.w, 5);
+        } else {
+            ctx.fillRect(w.x, w.y, 5, w.h);
+        }
+
+        ctx.strokeStyle = "#130e0c";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(w.x, w.y, w.w, w.h);
+    });
+}
+
+// MÓVEIS
+function furniture(x, y, w, h, color = "#34231a") {
+    ctx.fillStyle = "rgba(0,0,0,.35)";
+    ctx.fillRect(x + 7, y + 8, w, h);
+
+    ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
 
-    ctx.fillStyle = "#64432d";
-    ctx.fillRect(x + 5, y + 5, w - 10, h - 10);
+    ctx.fillStyle = "#77543a";
+    ctx.fillRect(x + 5, y + 5, w - 10, 6);
 
-    ctx.strokeStyle = "#96714e";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#17100c";
+    ctx.lineWidth = 3;
     ctx.strokeRect(x, y, w, h);
+
+    ctx.strokeStyle = "rgba(220,180,120,.15)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 4, y + 4, w - 8, h - 8);
 }
 
-// DESENHAR ESCONDERIJOS
-function drawHidingSpots() {
-    hidingSpots.forEach(spot => {
-        ctx.fillStyle = "#28170e";
-        ctx.fillRect(spot.x, spot.y, spot.w, spot.h);
+function drawFurniture() {
+    // Sala
+    furniture(90, 90, 150, 70, "#493023");
+    furniture(300, 80, 100, 100, "#33241d");
+    furniture(170, 300, 160, 65, "#59402c");
 
-        ctx.strokeStyle = "#bd8050";
-        ctx.lineWidth = 3;
-        ctx.strokeRect(spot.x, spot.y, spot.w, spot.h);
-    });
+    // Quarto
+    furniture(650, 90, 210, 120, "#4a3030");
+    furniture(870, 110, 100, 50, "#403027");
+
+    // Cozinha
+    furniture(1190, 90, 240, 60, "#413027");
+    furniture(1250, 270, 120, 70, "#463124");
+
+    // Porão
+    furniture(100, 650, 100, 70, "#38231c");
+    furniture(440, 680, 120, 65, "#392920");
+    furniture(850, 930, 160, 60, "#403027");
+
+    // Quadros
+    drawPicture(420, 70);
+    drawPicture(900, 400);
+    drawPicture(1250, 600);
 }
 
-// DESENHAR CHAVES
+function drawPicture(x, y) {
+    ctx.fillStyle = "#170f0c";
+    ctx.fillRect(x, y, 65, 48);
+
+    ctx.fillStyle = "#66503a";
+    ctx.fillRect(x + 5, y + 5, 55, 38);
+
+    ctx.fillStyle = "#201817";
+    ctx.beginPath();
+    ctx.arc(x + 32, y + 19, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#39251e";
+    ctx.fillRect(x + 15, y + 28, 34, 12);
+}
+
+// PERSONAGEM DETALHADO
+function drawHuman(x, y, character, angle = 0, scale = 1) {
+    const c = characters[character];
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    // Sombra no chão
+    ctx.fillStyle = "rgba(0,0,0,.5)";
+    ctx.beginPath();
+    ctx.ellipse(0, 5, 15, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pernas
+    ctx.fillStyle = c.pants;
+    ctx.fillRect(-9, -2, 7, 14);
+    ctx.fillRect(2, -2, 7, 14);
+
+    // Sapatos
+    ctx.fillStyle = "#191514";
+    ctx.fillRect(-10, 9, 9, 5);
+    ctx.fillRect(2, 9, 9, 5);
+
+    // Corpo
+    ctx.fillStyle = c.shirt;
+    ctx.beginPath();
+    ctx.ellipse(0, -5, 11, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Braços
+    ctx.strokeStyle = c.skin;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(-9, -12);
+    ctx.lineTo(-13, -1);
+    ctx.moveTo(9, -12);
+    ctx.lineTo(13, -1);
+    ctx.stroke();
+
+    // Pescoço
+    ctx.fillStyle = c.skin;
+    ctx.fillRect(-4, -23, 8, 8);
+
+    // Cabeça
+    ctx.fillStyle = c.skin;
+    ctx.beginPath();
+    ctx.ellipse(0, -29, 9, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cabelo
+    ctx.fillStyle = c.hair;
+    ctx.beginPath();
+    ctx.arc(0, -34, 10, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    if (character === "Beverly") {
+        ctx.fillStyle = c.hair;
+        ctx.beginPath();
+        ctx.ellipse(-10, -27, 5, 17, .2, 0, Math.PI * 2);
+        ctx.ellipse(10, -27, 5, 17, -.2, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Olhos
+    ctx.fillStyle = "#211714";
+    ctx.beginPath();
+    ctx.arc(-3, -30, 1.3, 0, Math.PI * 2);
+    ctx.arc(3, -30, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Nariz e boca
+    ctx.fillStyle = "#754a39";
+    ctx.fillRect(-1, -27, 2, 3);
+
+    ctx.strokeStyle = "#743b37";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-2, -24);
+    ctx.lineTo(2, -24);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+// PENNYWISE
+function drawClown() {
+    ctx.save();
+    ctx.translate(clown.x, clown.y);
+
+    // Sombra
+    ctx.fillStyle = "rgba(0,0,0,.6)";
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 22, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pernas
+    ctx.fillStyle = "#d1c7b6";
+    ctx.fillRect(-11, -2, 9, 18);
+    ctx.fillRect(3, -2, 9, 18);
+
+    // Sapatos
+    ctx.fillStyle = "#221714";
+    ctx.fillRect(-15, 13, 13, 6);
+    ctx.fillRect(3, 13, 13, 6);
+
+    // Roupa
+    ctx.fillStyle = "#d6cdbd";
+    ctx.beginPath();
+    ctx.moveTo(-13, -10);
+    ctx.lineTo(-19, 4);
+    ctx.lineTo(-13, 12);
+    ctx.lineTo(13, 12);
+    ctx.lineTo(19, 4);
+    ctx.lineTo(13, -10);
+    ctx.closePath();
+    ctx.fill();
+
+    // Babados
+    ctx.strokeStyle = "#a99b88";
+    ctx.lineWidth = 2;
+
+    for (let i = -10; i <= 10; i += 5) {
+        ctx.beginPath();
+        ctx.moveTo(i, -7);
+        ctx.lineTo(i - 3, 1);
+        ctx.stroke();
+    }
+
+    // Pescoço
+    ctx.fillStyle = "#eee1ce";
+    ctx.fillRect(-5, -21, 10, 10);
+
+    // Cabeça
+    ctx.fillStyle = "#eadfcf";
+    ctx.beginPath();
+    ctx.ellipse(0, -27, 13, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cabelo vermelho
+    ctx.fillStyle = "#b52a22";
+    ctx.beginPath();
+    ctx.arc(-13, -34, 8, 0, Math.PI * 2);
+    ctx.arc(13, -34, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Testa e maquiagem
+    ctx.fillStyle = "#c83328";
+    ctx.beginPath();
+    ctx.moveTo(-3, -41);
+    ctx.lineTo(-5, -29);
+    ctx.lineTo(-2, -25);
+    ctx.lineTo(2, -25);
+    ctx.lineTo(5, -29);
+    ctx.lineTo(3, -41);
+    ctx.fill();
+
+    // Olhos
+    ctx.fillStyle = "#17100d";
+    ctx.beginPath();
+    ctx.arc(-4, -29, 2, 0, Math.PI * 2);
+    ctx.arc(4, -29, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Nariz vermelho
+    ctx.fillStyle = "#bc2520";
+    ctx.beginPath();
+    ctx.arc(0, -25, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Boca
+    ctx.strokeStyle = "#a5211d";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -22, 7, .1, Math.PI - .1);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+// CHAVES
 function drawKeys() {
     keys.forEach(key => {
         if (key.collected) return;
@@ -520,176 +782,106 @@ function drawKeys() {
         ctx.save();
         ctx.translate(key.x, key.y);
 
-        ctx.shadowColor = "#ffce42";
+        ctx.shadowColor = "#ffcb52";
         ctx.shadowBlur = 15;
 
-        ctx.strokeStyle = "#ffd34f";
+        ctx.strokeStyle = "#e9b94d";
         ctx.lineWidth = 5;
 
         ctx.beginPath();
-        ctx.arc(-5, -3, 7, 0, Math.PI * 2);
+        ctx.arc(-5, 0, 7, 0, Math.PI * 2);
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.moveTo(2, -3);
-        ctx.lineTo(19, -3);
-        ctx.lineTo(19, 5);
-        ctx.moveTo(12, -3);
-        ctx.lineTo(12, 3);
+        ctx.moveTo(2, 0);
+        ctx.lineTo(20, 0);
+        ctx.lineTo(20, 7);
+        ctx.moveTo(13, 0);
+        ctx.lineTo(13, 5);
         ctx.stroke();
 
         ctx.restore();
     });
 }
 
-// DESENHAR DESAFIOS
-function drawChallenges() {
-    challenges.forEach(challenge => {
-        if (challenge.completed) return;
+// ESCONDERIJOS
+function drawHidingSpots() {
+    hidingSpots.forEach(spot => {
+        furniture(spot.x, spot.y, spot.w, spot.h, "#322017");
 
-        ctx.fillStyle = "#a98a53";
-        ctx.fillRect(challenge.x - 12, challenge.y - 12, 24, 24);
-
-        ctx.fillStyle = "white";
-        ctx.font = "bold 16px Arial";
-        ctx.fillText("!", challenge.x - 3, challenge.y + 5);
+        ctx.fillStyle = "#a78b65";
+        ctx.fillRect(spot.x + 7, spot.y + 8, 5, 5);
     });
 }
 
-// DESENHAR PERSONAGEM
-function drawPlayer() {
-    ctx.save();
+// DESAFIOS
+function drawChallenges() {
+    challenges.forEach(challenge => {
+        if (challenge.done) return;
 
-    ctx.translate(player.x, player.y);
+        ctx.fillStyle = "#ad8c54";
+        ctx.fillRect(challenge.x - 12, challenge.y - 12, 24, 24);
+
+        ctx.fillStyle = "#2b1b10";
+        ctx.font = "bold 17px Arial";
+        ctx.fillText("!", challenge.x - 3, challenge.y + 6);
+    });
+}
+
+// PORTA DE SAÍDA
+function drawExit() {
+    ctx.fillStyle = "#26130f";
+    ctx.fillRect(exit.x - 25, exit.y - 35, 50, 70);
+
+    ctx.strokeStyle = "#a27a42";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(exit.x - 25, exit.y - 35, 50, 70);
+
+    ctx.fillStyle = "#d3ac62";
+    ctx.beginPath();
+    ctx.arc(exit.x + 14, exit.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#eee";
+    ctx.font = "12px Arial";
+    ctx.fillText("SAÍDA", exit.x - 17, exit.y + 52);
+}
+
+// LUZ
+function drawLighting() {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+
+    ctx.fillStyle = "rgba(0,0,0,.78)";
+    ctx.fillRect(camera.x, camera.y, width, height);
+
+    if (flashlight && !hidden) {
+        ctx.globalCompositeOperation = "destination-out";
+
+        const light = ctx.createRadialGradient(
+            player.x, player.y, 12,
+            player.x, player.y, 240
+        );
+
+        light.addColorStop(0, "rgba(0,0,0,1)");
+        light.addColorStop(.5, "rgba(0,0,0,.8)");
+        light.addColorStop(1, "rgba(0,0,0,0)");
+
+        ctx.fillStyle = light;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, 240, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalCompositeOperation = "source-over";
+    }
 
     if (hidden) {
-        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = "rgba(0,0,0,.25)";
+        ctx.fillRect(camera.x, camera.y, width, height);
     }
-
-    ctx.fillStyle = "#101010";
-    ctx.beginPath();
-    ctx.ellipse(0, 8, 15, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#d5a27d";
-    ctx.beginPath();
-    ctx.arc(0, -5, 11, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#263c58";
-    ctx.fillRect(-9, 5, 18, 18);
-
-    ctx.fillStyle = "#111";
-    ctx.beginPath();
-    ctx.arc(-4, -6, 2, 0, Math.PI * 2);
-    ctx.arc(4, -6, 2, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
 }
 
-// DESENHAR IT
-function drawClown() {
-    ctx.save();
-    ctx.translate(clown.x, clown.y);
-
-    // Sombra
-    ctx.fillStyle = "rgba(0,0,0,.5)";
-    ctx.beginPath();
-    ctx.ellipse(0, 19, 22, 9, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Corpo
-    ctx.fillStyle = "#bdb4a9";
-    ctx.fillRect(-13, 0, 26, 24);
-
-    // Cabeça
-    ctx.fillStyle = "#e7d9c8";
-    ctx.beginPath();
-    ctx.arc(0, -8, 15, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Cabelo
-    ctx.fillStyle = "#bd2626";
-    ctx.beginPath();
-    ctx.arc(-13, -18, 7, 0, Math.PI * 2);
-    ctx.arc(13, -18, 7, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Olhos
-    ctx.fillStyle = "#111";
-    ctx.beginPath();
-    ctx.arc(-5, -10, 2, 0, Math.PI * 2);
-    ctx.arc(5, -10, 2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Nariz
-    ctx.fillStyle = "#d52b2b";
-    ctx.beginPath();
-    ctx.arc(0, -5, 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Sorriso
-    ctx.strokeStyle = "#9c1414";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, -2, 7, 0.2, Math.PI - 0.2);
-    ctx.stroke();
-
-    if (clown.alert) {
-        ctx.fillStyle = "red";
-        ctx.font = "bold 15px Arial";
-        ctx.fillText("!", 17, -20);
-    }
-
-    ctx.restore();
-}
-
-// ILUMINAÇÃO E LANTERNA
-function drawLighting() {
-    if (!flashlight) {
-        ctx.fillStyle = "rgba(0,0,0,.85)";
-        ctx.fillRect(
-            camera.x,
-            camera.y,
-            canvas.clientWidth,
-            canvas.clientHeight
-        );
-        return;
-    }
-
-    const gradient = ctx.createRadialGradient(
-        player.x, player.y, 40,
-        player.x, player.y, 310
-    );
-
-    gradient.addColorStop(0, "rgba(0,0,0,0)");
-    gradient.addColorStop(0.5, "rgba(0,0,0,.22)");
-    gradient.addColorStop(1, "rgba(0,0,0,.88)");
-
-    ctx.fillStyle = gradient;
-    ctx.fillRect(
-        camera.x,
-        camera.y,
-        canvas.clientWidth,
-        canvas.clientHeight
-    );
-
-    const light = ctx.createRadialGradient(
-        player.x, player.y, 5,
-        player.x, player.y, 180
-    );
-
-    light.addColorStop(0, "rgba(255,230,170,.15)");
-    light.addColorStop(1, "rgba(255,230,170,0)");
-
-    ctx.fillStyle = light;
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, 180, 0, Math.PI * 2);
-    ctx.fill();
-}
-
-// DESENHAR TUDO
+// DESENHAR MUNDO
 function draw() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
@@ -697,96 +889,140 @@ function draw() {
     ctx.clearRect(0, 0, width, height);
 
     ctx.save();
-
     ctx.translate(-camera.x, -camera.y);
 
-    drawHouse();
+    drawFloor();
+    drawFurniture();
+    drawWalls();
+    drawExit();
     drawHidingSpots();
-    drawKeys();
     drawChallenges();
+    drawKeys();
+
+    drawHuman(
+        player.x,
+        player.y,
+        selectedCharacter,
+        player.angle
+    );
+
     drawClown();
-    drawPlayer();
 
     drawLighting();
 
     ctx.restore();
 }
 
-// MENSAGENS
-let messageTimeout;
-
+// MENSAGEM
 function showMessage(text) {
     message.textContent = text;
-    clearTimeout(messageTimeout);
+    clearTimeout(messageTimer);
 
-    messageTimeout = setTimeout(() => {
-        if (!gameOver) {
+    messageTimer = setTimeout(() => {
+        if (running && !paused && !finished) {
             message.textContent = "Continue explorando a casa...";
         }
     }, 3500);
 }
 
-// DERROTA
-function loseGame() {
-    gameOver = true;
-    running = false;
-
-    document.getElementById("scare").classList.remove("hidden");
-}
-
-// VITÓRIA
-function winGame() {
-    gameOver = true;
-    running = false;
-
-    document.getElementById("victory").classList.remove("hidden");
-}
-
-// REINICIAR
-function restartGame() {
-    resetGame();
-
-    running = true;
-    lastTime = performance.now();
-
-    requestAnimationFrame(gameLoop);
-    showMessage("Desta vez, tente não fazer barulho!");
-}
-
-// LOOP PRINCIPAL
-function gameLoop(timestamp) {
-    if (!running) return;
-
-    const delta = Math.min((timestamp - lastTime) / 1000, 0.05);
-    lastTime = timestamp;
-
-    updatePlayer(delta);
-    updateClown(delta);
-    updateCamera();
-
-    // Verificar saída
-    const distanceToExit = Math.hypot(
+// VERIFICAR SAÍDA
+function checkExit() {
+    const distance = Math.hypot(
         player.x - exit.x,
         player.y - exit.y
     );
 
-    if (distanceToExit < 55) {
-        if (collectedKeys >= 3) {
+    if (distance < 45) {
+        if (collected >= 3) {
             winGame();
         } else {
             showMessage("A porta está trancada! Você precisa das três chaves.");
         }
     }
-
-    draw();
-
-    requestAnimationFrame(gameLoop);
 }
 
-// SAIR
-document.getElementById("exitButton").addEventListener("click", () => {
+// DERROTA
+function loseGame() {
+    if (finished) return;
+
+    finished = true;
     running = false;
-    menu.classList.remove("hidden");
+
+    $("endTitle").textContent = "ELE TE ENCONTROU!";
+    $("endDescription").textContent =
+        "Pennywise encontrou você. A casa não deixou você escapar.";
+
+    $("endScreen").classList.remove("hidden");
+}
+
+// VITÓRIA
+function winGame() {
+    if (finished) return;
+
+    finished = true;
+    running = false;
+
+    $("endTitle").textContent = "VOCÊ ESCAPOU!";
+    $("endDescription").textContent =
+        "Você conseguiu sair da casa... mas ainda consegue ouvir aquela risada.";
+
+    $("endScreen").classList.remove("hidden");
+}
+
+// PAUSA
+function togglePause() {
+    if (!running || finished) return;
+
+    paused = !paused;
+
+    $("pauseScreen").classList.toggle("hidden", !paused);
+
+    if (!paused) {
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+    }
+}
+
+$("pauseButton").addEventListener("click", togglePause);
+$("resumeButton").addEventListener("click", togglePause);
+
+$("pauseRestartButton").addEventListener("click", startGame);
+
+$("pauseExitButton").addEventListener("click", returnToMenu);
+
+// REINICIAR
+$("restartButton").addEventListener("click", startGame);
+
+$("menuButton").addEventListener("click", returnToMenu);
+
+function returnToMenu() {
+    running = false;
+    paused = false;
+    finished = false;
+
     gameScreen.classList.add("hidden");
-    resetGame();
-});
+    menu.classList.remove("hidden");
+
+    $("pauseScreen").classList.add("hidden");
+    $("endScreen").classList.add("hidden");
+}
+
+// LOOP PRINCIPAL
+function loop(timestamp) {
+    if (!running || paused || finished) return;
+
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.04);
+    lastTime = timestamp;
+
+    updatePlayer(dt);
+    updateKeys();
+    updateClown(dt);
+    updateCamera();
+
+    checkExit();
+    draw();
+
+    if (running && !paused && !finished) {
+        requestAnimationFrame(loop);
+    }
+}
