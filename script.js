@@ -384,7 +384,20 @@ runButton.addEventListener("lostpointercapture", () => held.run = false);
 window.addEventListener("blur", clearControls);
 
 // SELEÇÃO E BOTÕES
-document.addEventListener("click", e => {
+
+window.addEventListener("game-action", function(event) {
+  const action = event.detail;
+
+  if (action === "start" || action === "restart") {
+    selectedCharacter = window.selectedCharacter || selectedCharacter;
+    startGame();
+  }
+
+  if (action === "pause") pauseGame();
+  if (action === "resume") resumeGame();
+  if (action === "menu") goToMenu();
+});
+
   const characterButton = e.target.closest("[data-character]");
 
   if (characterButton) {

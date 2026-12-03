@@ -338,3 +338,23 @@ h1 span {
     width: 75px;
   }
 }
+
+button {
+  cursor: pointer;
+  pointer-events: auto;
+  position: relative;
+  z-index: 20;
+}
+
+#menu {
+  z-index: 20;
+  pointer-events: auto;
+}
+
+#menu button {
+  pointer-events: auto;
+}
+
+#gameScreen canvas {
+  pointer-events: auto;
+}
