@@ -1,77 +1,118 @@
 
 "use strict";
 
-// =====================================
+// ==========================================
 // IT - THE HAUNTED HOUSE
-// MOTOR PRINCIPAL DO JOGO
-// =====================================
+// JAVASCRIPT COMPLETO
+// ==========================================
 
+// ELEMENTOS HTML
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-const $ = id => document.getElementById(id);
+const menu = document.getElementById("menu");
+const gameScreen = document.getElementById("gameScreen");
 
-const menu = $("menu");
-const gameScreen = $("gameScreen");
+const startButton = document.getElementById("startButton");
+const pauseButton = document.getElementById("pauseButton");
+const resumeButton = document.getElementById("resumeButton");
+const restartButton = document.getElementById("restartButton");
+const pauseRestartButton = document.getElementById("pauseRestartButton");
+const pauseExitButton = document.getElementById("pauseExitButton");
+const menuButton = document.getElementById("menuButton");
 
-const WORLD = {
-    width: 1600,
-    height: 1100
-};
+const pauseScreen = document.getElementById("pauseScreen");
+const endScreen = document.getElementById("endScreen");
+
+const message = document.getElementById("message");
+const playerLabel = document.getElementById("playerLabel");
+const keyCounter = document.getElementById("keyCounter");
+const noiseStatus = document.getElementById("noiseStatus");
+
+// ==========================================
+// PERSONAGENS
+// ==========================================
+
+const characterButtons = document.querySelectorAll(".character");
+
+let selectedCharacter = "Bill";
 
 const characters = {
     Bill: {
-        skin: "#d7a17d", hair: "#56372a",
-        shirt: "#a83b32", pants: "#343e4b"
+        skin: "#d6a17f",
+        hair: "#57372b",
+        shirt: "#a43b32",
+        pants: "#343d49"
     },
+
     Beverly: {
-        skin: "#e6b18e", hair: "#a34c2e",
-        shirt: "#913e38", pants: "#403d42"
+        skin: "#e5b18e",
+        hair: "#a34b2e",
+        shirt: "#913d39",
+        pants: "#403b42"
     },
+
     Ben: {
-        skin: "#e1b28e", hair: "#a58a66",
-        shirt: "#899b9b", pants: "#343e4b"
+        skin: "#e2b28f",
+        hair: "#94724d",
+        shirt: "#899a9a",
+        pants: "#343e49"
     },
+
     Richie: {
-        skin: "#e6b58f", hair: "#493024",
-        shirt: "#344b64", pants: "#353535"
+        skin: "#e6b58e",
+        hair: "#39271f",
+        shirt: "#344a63",
+        pants: "#353535"
     },
+
     Eddie: {
-        skin: "#e4b18c", hair: "#b58a4e",
-        shirt: "#b7a48a", pants: "#3c414a"
+        skin: "#e4b18c",
+        hair: "#b28a51",
+        shirt: "#b5a38a",
+        pants: "#3c414a"
     },
+
     Mike: {
-        skin: "#8c563d", hair: "#211913",
-        shirt: "#88734d", pants: "#30353a"
+        skin: "#8d563d",
+        hair: "#211913",
+        shirt: "#88734d",
+        pants: "#30353a"
     },
+
     Stanley: {
-        skin: "#e7b996", hair: "#493329",
-        shirt: "#a5a5a0", pants: "#39434a"
+        skin: "#e7b996",
+        hair: "#493329",
+        shirt: "#a5a5a0",
+        pants: "#39434a"
     }
 };
 
-let selectedCharacter = "Bill";
-let state = "menu";
-let animationId = null;
-let lastTime = 0;
-let messageTimer = null;
-let flashlight = true;
-let collectedKeys = 0;
-let noise = false;
-let hidden = false;
+// ==========================================
+// ESTADO DO JOGO
+// ==========================================
 
-const pressed = {};
+let gameState = "menu";
+let animationFrame = null;
+let lastTime = 0;
+
+let keysCollected = 0;
+let flashlightOn = true;
+let hidden = false;
+let running = false;
+
+const keyboard = {};
 const mobile = {};
 
-const camera = { x: 0, y: 0 };
+const WORLD_WIDTH = 1600;
+const WORLD_HEIGHT = 1100;
 
 const player = {
     x: 100,
     y: 110,
     radius: 12,
     speed: 145,
-    angle: 0,
-    moving: false
+    angle: 0
 };
 
 const clown = {
@@ -83,39 +124,44 @@ const clown = {
     patrolIndex: 0
 };
 
-// =====================================
+const camera = {
+    x: 0,
+    y: 0
+};
+
+// ==========================================
 // MAPA
-// =====================================
+// ==========================================
 
 const walls = [
-    {x:0,y:0,w:1600,h:25},
-    {x:0,y:1075,w:1600,h:25},
-    {x:0,y:0,w:25,h:1100},
-    {x:1575,y:0,w:25,h:1100},
+    { x: 0, y: 0, w: 1600, h: 25 },
+    { x: 0, y: 1075, w: 1600, h: 25 },
+    { x: 0, y: 0, w: 25, h: 1100 },
+    { x: 1575, y: 0, w: 25, h: 1100 },
 
-    {x:500,y:25,w:20,h:280},
-    {x:500,y:365,w:20,h:180},
+    { x: 500, y: 25, w: 20, h: 280 },
+    { x: 500, y: 365, w: 20, h: 180 },
 
-    {x:1050,y:25,w:20,h:260},
-    {x:1050,y:345,w:20,h:200},
+    { x: 1050, y: 25, w: 20, h: 260 },
+    { x: 1050, y: 345, w: 20, h: 200 },
 
-    {x:25,y:545,w:400,h:20},
-    {x:490,y:545,w:270,h:20},
-    {x:830,y:545,w:745,h:20},
+    { x: 25, y: 545, w: 400, h: 20 },
+    { x: 490, y: 545, w: 270, h: 20 },
+    { x: 830, y: 545, w: 745, h: 20 },
 
-    {x:760,y:545,w:20,h:180},
-    {x:760,y:810,w:20,h:265},
+    { x: 760, y: 545, w: 20, h: 180 },
+    { x: 760, y: 810, w: 20, h: 265 },
 
-    {x:350,y:565,w:20,h:250},
-    {x:350,y:875,w:20,h:200},
+    { x: 350, y: 565, w: 20, h: 250 },
+    { x: 350, y: 875, w: 20, h: 200 },
 
-    {x:1150,y:565,w:20,h:200},
-    {x:1150,y:825,w:20,h:250},
+    { x: 1150, y: 565, w: 20, h: 200 },
+    { x: 1150, y: 825, w: 20, h: 250 },
 
-    {x:25,y:850,w:325,h:20},
-    {x:370,y:850,w:390,h:20},
-    {x:780,y:850,w:370,h:20},
-    {x:1170,y:850,w:405,h:20}
+    { x: 25, y: 850, w: 325, h: 20 },
+    { x: 370, y: 850, w: 390, h: 20 },
+    { x: 780, y: 850, w: 370, h: 20 },
+    { x: 1170, y: 850, w: 405, h: 20 }
 ];
 
 let keys = [];
@@ -128,93 +174,96 @@ const exitDoor = {
 };
 
 const patrolPoints = [
-    {x:1350,y:800},
-    {x:1400,y:700},
-    {x:1300,y:620},
-    {x:900,y:600},
-    {x:900,y:800},
-    {x:1200,y:980}
+    { x: 1350, y: 800 },
+    { x: 1400, y: 700 },
+    { x: 1300, y: 620 },
+    { x: 900, y: 600 },
+    { x: 900, y: 800 },
+    { x: 1200, y: 980 }
 ];
 
-// =====================================
-// ELEMENTOS DO MUNDO
-// =====================================
-
-function prepareWorld() {
+function createWorld() {
     keys = [
-        {x:400,y:200,collected:false},
-        {x:900,y:700,collected:false},
-        {x:1350,y:980,collected:false}
+        { x: 400, y: 200, collected: false },
+        { x: 900, y: 700, collected: false },
+        { x: 1350, y: 980, collected: false }
     ];
 
     hidingSpots = [
-        {x:260,y:300,w:75,h:55},
-        {x:830,y:200,w:75,h:55},
-        {x:1250,y:680,w:75,h:55}
+        { x: 260, y: 300, w: 75, h: 55 },
+        { x: 830, y: 200, w: 75, h: 55 },
+        { x: 1250, y: 680, w: 75, h: 55 }
     ];
 
     challenges = [
         {
-            x:250,y:720,done:false,
-            text:"Você encontrou uma pista antiga!"
+            x: 250,
+            y: 720,
+            done: false,
+            text: "Você encontrou uma pista antiga!"
         },
         {
-            x:1000,y:970,done:false,
-            text:"Você encontrou um mecanismo secreto!"
+            x: 1000,
+            y: 970,
+            done: false,
+            text: "Você encontrou um mecanismo secreto!"
         }
     ];
 }
 
-// =====================================
-// SELEÇÃO DOS PERSONAGENS
-// =====================================
+// ==========================================
+// SELEÇÃO DE PERSONAGEM
+// ==========================================
 
-function setupCharacterButtons() {
-    document.querySelectorAll(".character").forEach(button => {
-        button.addEventListener("click", () => {
-            if (state !== "menu") return;
+function selectCharacter(button) {
 
-            selectedCharacter = button.dataset.character;
+    const characterName = button.dataset.character;
 
-            document.querySelectorAll(".character").forEach(item => {
-                item.classList.remove("selected");
-            });
+    if (!characters[characterName]) {
+        console.error("Personagem não encontrado:", characterName);
+        return;
+    }
 
-            button.classList.add("selected");
-        });
+    selectedCharacter = characterName;
+
+    characterButtons.forEach(item => {
+        item.classList.remove("selected");
+        item.setAttribute("aria-pressed", "false");
     });
+
+    button.classList.add("selected");
+    button.setAttribute("aria-pressed", "true");
+
+    if (playerLabel) {
+        playerLabel.textContent =
+            "Personagem: " + selectedCharacter;
+    }
+
+    console.log("Personagem selecionado:", selectedCharacter);
 }
 
-// =====================================
-// INICIAR E REINICIAR
-// =====================================
+// REGISTRA O CLIQUE EM CADA PERSONAGEM
+characterButtons.forEach(button => {
+
+    button.type = "button";
+
+    button.addEventListener("click", function(event) {
+        event.preventDefault();
+        selectCharacter(this);
+    });
+
+});
+
+// ==========================================
+// INICIAR JOGO
+// ==========================================
 
 function startGame() {
-    stopLoop();
 
-    resetGame();
+    stopAnimation();
 
-    menu.classList.add("hidden");
-    gameScreen.classList.remove("hidden");
+    createWorld();
 
-    $("playerLabel").textContent =
-        "Personagem: " + selectedCharacter;
-
-    $("pauseScreen").classList.add("hidden");
-    $("endScreen").classList.add("hidden");
-
-    state = "playing";
-
-    resizeCanvas();
-
-    lastTime = performance.now();
-
-    showMessage("Encontre as três chaves e escape da casa!");
-
-    startLoop();
-}
-
-function resetGame() {
     player.x = 100;
     player.y = 110;
     player.angle = 0;
@@ -224,41 +273,55 @@ function resetGame() {
     clown.alert = false;
     clown.patrolIndex = 0;
 
-    flashlight = true;
-    collectedKeys = 0;
-    noise = false;
+    keysCollected = 0;
+    flashlightOn = true;
     hidden = false;
+    running = false;
 
-    Object.keys(pressed).forEach(k => delete pressed[k]);
-    Object.keys(mobile).forEach(k => delete mobile[k]);
+    Object.keys(keyboard).forEach(key => {
+        delete keyboard[key];
+    });
 
-    prepareWorld();
+    Object.keys(mobile).forEach(key => {
+        delete mobile[key];
+    });
 
-    $("keyCounter").textContent = "CHAVES: 0/3";
-    $("noiseStatus").textContent = "SILÊNCIO";
-}
+    keyCounter.textContent = "CHAVES: 0/3";
+    noiseStatus.textContent = "SILÊNCIO";
 
-function stopLoop() {
-    if (animationId !== null) {
-        cancelAnimationFrame(animationId);
-        animationId = null;
-    }
-}
+    playerLabel.textContent =
+        "Personagem: " + selectedCharacter;
 
-function startLoop() {
-    stopLoop();
+    menu.classList.add("hidden");
+    gameScreen.classList.remove("hidden");
+
+    pauseScreen.classList.add("hidden");
+    endScreen.classList.add("hidden");
+
+    gameState = "playing";
+
+    resizeCanvas();
+
+    showMessage(
+        "Encontre as três chaves e escape da casa!"
+    );
+
     lastTime = performance.now();
-    animationId = requestAnimationFrame(loop);
+
+    startAnimation();
 }
 
-// =====================================
-// CANVAS
-// =====================================
+// ==========================================
+// TAMANHO DO CANVAS
+// ==========================================
 
 function resizeCanvas() {
+
     const rect = canvas.getBoundingClientRect();
 
-    if (!rect.width || !rect.height) return;
+    if (rect.width === 0 || rect.height === 0) {
+        return;
+    }
 
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
 
@@ -269,25 +332,25 @@ function resizeCanvas() {
 }
 
 window.addEventListener("resize", () => {
-    if (state === "playing" || state === "paused") {
+    if (gameState === "playing" || gameState === "paused") {
         resizeCanvas();
         draw();
     }
 });
 
-// =====================================
-// TECLADO
-// =====================================
+// ==========================================
+// CONTROLES DE TECLADO
+// ==========================================
 
 window.addEventListener("keydown", event => {
+
     const key = event.key.toLowerCase();
 
-    if ([
-        "w","a","s","d",
-        "arrowup","arrowdown",
-        "arrowleft","arrowright",
-        "shift"," "
-    ].includes(key)) {
+    if (
+        ["w", "a", "s", "d", "arrowup",
+        "arrowdown", "arrowleft", "arrowright",
+        "shift", " "].includes(key)
+    ) {
         event.preventDefault();
     }
 
@@ -298,29 +361,37 @@ window.addEventListener("keydown", event => {
 
     if (event.repeat) return;
 
-    pressed[key] = true;
+    keyboard[key] = true;
 
-    if (state !== "playing") return;
+    if (gameState !== "playing") return;
 
     if (key === "e") interact();
     if (key === "f") toggleFlashlight();
+
 });
 
 window.addEventListener("keyup", event => {
-    pressed[event.key.toLowerCase()] = false;
+    keyboard[event.key.toLowerCase()] = false;
 });
 
 window.addEventListener("blur", () => {
-    Object.keys(pressed).forEach(k => pressed[k] = false);
-    Object.keys(mobile).forEach(k => mobile[k] = false);
+    Object.keys(keyboard).forEach(key => {
+        keyboard[key] = false;
+    });
+
+    Object.keys(mobile).forEach(key => {
+        mobile[key] = false;
+    });
 });
 
-// =====================================
-// CONTROLES DO CELULAR
-// =====================================
+// ==========================================
+// CONTROLES DE CELULAR
+// ==========================================
 
 function setupMobileControls() {
+
     document.querySelectorAll("[data-move]").forEach(button => {
+
         const direction = button.dataset.move;
 
         button.addEventListener("pointerdown", event => {
@@ -332,46 +403,72 @@ function setupMobileControls() {
             } catch (error) {}
         });
 
-        const release = () => {
+        function release() {
             mobile[direction] = false;
-        };
+        }
 
         button.addEventListener("pointerup", release);
         button.addEventListener("pointercancel", release);
         button.addEventListener("lostpointercapture", release);
+
     });
 
-    const runButton = $("mobileRun");
+    const runButton = document.getElementById("mobileRun");
 
-    runButton.addEventListener("pointerdown", event => {
-        event.preventDefault();
-        mobile.run = true;
-    });
+    if (runButton) {
 
-    ["pointerup","pointercancel","lostpointercapture"].forEach(type => {
-        runButton.addEventListener(type, () => {
-            mobile.run = false;
+        runButton.addEventListener("pointerdown", event => {
+            event.preventDefault();
+            mobile.run = true;
         });
-    });
 
-    $("mobileInteract").addEventListener("click", interact);
-    $("mobileLight").addEventListener("click", toggleFlashlight);
+        ["pointerup", "pointercancel", "lostpointercapture"].forEach(type => {
+            runButton.addEventListener(type, () => {
+                mobile.run = false;
+            });
+        });
+    }
+
+    const interactButton = document.getElementById("mobileInteract");
+    const lightButton = document.getElementById("mobileLight");
+
+    if (interactButton) {
+        interactButton.addEventListener("click", interact);
+    }
+
+    if (lightButton) {
+        lightButton.addEventListener("click", toggleFlashlight);
+    }
 }
 
-// =====================================
+// ==========================================
 // COLISÕES
-// =====================================
+// ==========================================
 
 function collides(x, y, radius) {
-    return walls.some(w => {
-        const closestX = Math.max(w.x, Math.min(x, w.x + w.w));
-        const closestY = Math.max(w.y, Math.min(y, w.y + w.h));
 
-        return Math.hypot(x - closestX, y - closestY) < radius;
+    return walls.some(wall => {
+
+        const closestX = Math.max(
+            wall.x,
+            Math.min(x, wall.x + wall.w)
+        );
+
+        const closestY = Math.max(
+            wall.y,
+            Math.min(y, wall.y + wall.h)
+        );
+
+        return Math.hypot(
+            x - closestX,
+            y - closestY
+        ) < radius;
+
     });
 }
 
 function moveEntity(entity, dx, dy) {
+
     if (!collides(entity.x + dx, entity.y, entity.radius)) {
         entity.x += dx;
     }
@@ -381,33 +478,27 @@ function moveEntity(entity, dx, dy) {
     }
 }
 
-// =====================================
-// PERSONAGEM
-// =====================================
+// ==========================================
+// MOVIMENTAÇÃO DO JOGADOR
+// ==========================================
 
 function updatePlayer(dt) {
+
     if (hidden) {
-        noise = false;
-        $("noiseStatus").textContent = "ESCONDIDO";
+        noiseStatus.textContent = "ESCONDIDO";
         return;
     }
 
     let dx = 0;
     let dy = 0;
 
-    if (pressed.w || pressed.arrowup || mobile.up) dy--;
-    if (pressed.s || pressed.arrowdown || mobile.down) dy++;
-    if (pressed.a || pressed.arrowleft || mobile.left) dx--;
-    if (pressed.d || pressed.arrowright || mobile.right) dx++;
+    if (keyboard.w || keyboard.arrowup || mobile.up) dy--;
+    if (keyboard.s || keyboard.arrowdown || mobile.down) dy++;
+    if (keyboard.a || keyboard.arrowleft || mobile.left) dx--;
+    if (keyboard.d || keyboard.arrowright || mobile.right) dx++;
 
-    const moving = dx !== 0 || dy !== 0;
-    const sprinting = !!(pressed.shift || mobile.run);
-
-    player.moving = moving;
-    noise = moving && sprinting;
-
-    if (!moving) {
-        $("noiseStatus").textContent = "SILÊNCIO";
+    if (dx === 0 && dy === 0) {
+        noiseStatus.textContent = "SILÊNCIO";
         return;
     }
 
@@ -418,20 +509,30 @@ function updatePlayer(dt) {
 
     player.angle = Math.atan2(dy, dx);
 
+    const sprinting = keyboard.shift || mobile.run;
+
     const speed = sprinting ? 230 : player.speed;
 
-    moveEntity(player, dx * speed * dt, dy * speed * dt);
+    running = !!sprinting;
 
-    $("noiseStatus").textContent =
+    moveEntity(
+        player,
+        dx * speed * dt,
+        dy * speed * dt
+    );
+
+    noiseStatus.textContent =
         sprinting ? "FAZENDO BARULHO!" : "PASSOS";
 }
 
-// =====================================
-// CHAVES
-// =====================================
+// ==========================================
+// COLETA DE CHAVES
+// ==========================================
 
 function updateKeys() {
+
     keys.forEach(key => {
+
         if (key.collected) return;
 
         const distance = Math.hypot(
@@ -440,14 +541,15 @@ function updateKeys() {
         );
 
         if (distance < 28) {
+
             key.collected = true;
-            collectedKeys++;
+            keysCollected++;
 
-            $("keyCounter").textContent =
-                `CHAVES: ${collectedKeys}/3`;
+            keyCounter.textContent =
+                `CHAVES: ${keysCollected}/3`;
 
-            if (collectedKeys === 3) {
-                showMessage("Você tem todas as chaves! Corra para a saída!");
+            if (keysCollected === 3) {
+                showMessage("Todas as chaves encontradas! Vá para a saída!");
             } else {
                 showMessage("Você encontrou uma chave!");
             }
@@ -455,12 +557,13 @@ function updateKeys() {
     });
 }
 
-// =====================================
-// INTERAÇÕES
-// =====================================
+// ==========================================
+// INTERAÇÃO E ESCONDERIJOS
+// ==========================================
 
 function interact() {
-    if (state !== "playing") return;
+
+    if (gameState !== "playing") return;
 
     if (hidden) {
         hidden = false;
@@ -469,53 +572,61 @@ function interact() {
     }
 
     for (const spot of hidingSpots) {
+
         const x = spot.x + spot.w / 2;
         const y = spot.y + spot.h / 2;
 
         if (Math.hypot(player.x - x, player.y - y) < 75) {
             hidden = true;
-            noise = false;
             showMessage("Você está escondido. Espere o perigo passar.");
             return;
         }
     }
 
     for (const challenge of challenges) {
+
         if (challenge.done) continue;
 
         if (Math.hypot(
             player.x - challenge.x,
             player.y - challenge.y
         ) < 65) {
+
             challenge.done = true;
             showMessage(challenge.text);
             return;
         }
     }
 
-    showMessage("Não existe nada para interagir aqui.");
+    showMessage("Não há nada para interagir aqui.");
 }
 
 function toggleFlashlight() {
-    if (state !== "playing") return;
 
-    flashlight = !flashlight;
+    if (gameState !== "playing") return;
+
+    flashlightOn = !flashlightOn;
 
     showMessage(
-        flashlight ? "Lanterna ligada." : "Lanterna desligada."
+        flashlightOn
+            ? "Lanterna ligada."
+            : "Lanterna desligada."
     );
 }
 
-// =====================================
-// INTELIGÊNCIA DO PENNYWISE
-// =====================================
+// ==========================================
+// PENNYWISE
+// ==========================================
 
 function hasLineOfSight(x1, y1, x2, y2) {
+
     const distance = Math.hypot(x2 - x1, y2 - y1);
     const steps = Math.ceil(distance / 12);
 
     for (let i = 1; i < steps; i++) {
+
         const t = i / steps;
+
         const x = x1 + (x2 - x1) * t;
         const y = y1 + (y2 - y1) * t;
 
@@ -526,6 +637,7 @@ function hasLineOfSight(x1, y1, x2, y2) {
 }
 
 function updateClown(dt) {
+
     if (hidden) return;
 
     const distance = Math.hypot(
@@ -534,27 +646,26 @@ function updateClown(dt) {
     );
 
     const visible = hasLineOfSight(
-        clown.x, clown.y,
-        player.x, player.y
+        clown.x,
+        clown.y,
+        player.x,
+        player.y
     );
 
-    const runningFast = !!(pressed.shift || mobile.run);
+    const detectionRange = running ? 390 : 230;
 
-    const detection = runningFast ? 390 : 230;
-
-    if (visible && distance < detection) {
-        clown.alert = true;
-    } else {
-        clown.alert = false;
-    }
+    clown.alert = visible && distance < detectionRange;
 
     let targetX;
     let targetY;
 
     if (clown.alert) {
+
         targetX = player.x;
         targetY = player.y;
+
     } else {
+
         const target = patrolPoints[clown.patrolIndex];
 
         targetX = target.x;
@@ -564,6 +675,7 @@ function updateClown(dt) {
             clown.x - targetX,
             clown.y - targetY
         ) < 25) {
+
             clown.patrolIndex =
                 (clown.patrolIndex + 1) % patrolPoints.length;
         }
@@ -574,6 +686,7 @@ function updateClown(dt) {
     const length = Math.hypot(dx, dy);
 
     if (length > 1) {
+
         const speed = clown.alert ? 125 : clown.speed;
 
         moveEntity(
@@ -588,38 +701,49 @@ function updateClown(dt) {
     }
 }
 
-// =====================================
+// ==========================================
 // CÂMERA
-// =====================================
+// ==========================================
 
 function updateCamera() {
+
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
 
     camera.x = Math.max(
         0,
-        Math.min(WORLD.width - width, player.x - width / 2)
+        Math.min(
+            WORLD_WIDTH - width,
+            player.x - width / 2
+        )
     );
 
     camera.y = Math.max(
         0,
-        Math.min(WORLD.height - height, player.y - height / 2)
+        Math.min(
+            WORLD_HEIGHT - height,
+            player.y - height / 2
+        )
     );
 }
 
-// =====================================
+// ==========================================
 // DESENHO DO CENÁRIO
-// =====================================
+// ==========================================
 
 function drawFloor() {
-    ctx.fillStyle = "#382a21";
-    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
 
-    for (let y = 25; y < WORLD.height; y += 70) {
-        for (let x = 25; x < WORLD.width; x += 110) {
+    ctx.fillStyle = "#382a21";
+    ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+    for (let y = 25; y < WORLD_HEIGHT; y += 70) {
+
+        for (let x = 25; x < WORLD_WIDTH; x += 110) {
+
             ctx.fillStyle =
                 ((x / 110 + y / 70) % 2 === 0)
-                ? "#49372a" : "#3e3026";
+                    ? "#49372a"
+                    : "#3e3026";
 
             ctx.fillRect(x, y, 108, 68);
 
@@ -630,25 +754,34 @@ function drawFloor() {
 }
 
 function drawWalls() {
-    walls.forEach(w => {
+
+    walls.forEach(wall => {
+
         ctx.fillStyle = "#211814";
-        ctx.fillRect(w.x, w.y, w.w, w.h);
+        ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
 
         ctx.fillStyle = "#594033";
 
-        if (w.w > w.h) {
-            ctx.fillRect(w.x, w.y, w.w, 5);
+        if (wall.w > wall.h) {
+            ctx.fillRect(wall.x, wall.y, wall.w, 5);
         } else {
-            ctx.fillRect(w.x, w.y, 5, w.h);
+            ctx.fillRect(wall.x, wall.y, 5, wall.h);
         }
 
         ctx.strokeStyle = "#100c0a";
         ctx.lineWidth = 3;
-        ctx.strokeRect(w.x, w.y, w.w, w.h);
+
+        ctx.strokeRect(
+            wall.x,
+            wall.y,
+            wall.w,
+            wall.h
+        );
     });
 }
 
 function furniture(x, y, w, h, color = "#38261d") {
+
     ctx.fillStyle = "rgba(0,0,0,.4)";
     ctx.fillRect(x + 7, y + 8, w, h);
 
@@ -660,13 +793,15 @@ function furniture(x, y, w, h, color = "#38261d") {
 
     ctx.strokeStyle = "#17100c";
     ctx.lineWidth = 3;
+
     ctx.strokeRect(x, y, w, h);
 }
 
 function drawFurniture() {
-    furniture(90, 90, 150, 70, "#493023");
-    furniture(300, 80, 100, 100, "#33241d");
-    furniture(170, 300, 160, 65, "#59402c");
+
+    furniture(90, 90, 150, 70);
+    furniture(300, 80, 100, 100);
+    furniture(170, 300, 160, 65);
 
     furniture(650, 90, 210, 120, "#4a3030");
     furniture(870, 110, 100, 50);
@@ -679,37 +814,44 @@ function drawFurniture() {
     furniture(850, 930, 160, 60);
 }
 
-function drawPicture(x, y) {
-    ctx.fillStyle = "#170f0c";
-    ctx.fillRect(x, y, 65, 48);
-
-    ctx.fillStyle = "#66503a";
-    ctx.fillRect(x + 5, y + 5, 55, 38);
-
-    ctx.fillStyle = "#201817";
-    ctx.beginPath();
-    ctx.arc(x + 32, y + 19, 9, 0, Math.PI * 2);
-    ctx.fill();
-}
-
 function drawPictures() {
-    drawPicture(420, 70);
-    drawPicture(900, 400);
-    drawPicture(1250, 600);
+
+    const pictures = [
+        [420, 70],
+        [900, 400],
+        [1250, 600]
+    ];
+
+    pictures.forEach(([x, y]) => {
+
+        ctx.fillStyle = "#170f0c";
+        ctx.fillRect(x, y, 65, 48);
+
+        ctx.fillStyle = "#66503a";
+        ctx.fillRect(x + 5, y + 5, 55, 38);
+
+        ctx.fillStyle = "#201817";
+        ctx.beginPath();
+        ctx.arc(x + 32, y + 19, 9, 0, Math.PI * 2);
+        ctx.fill();
+    });
 }
 
-// =====================================
-// PERSONAGENS
-// =====================================
+// ==========================================
+// DESENHO DOS PERSONAGENS
+// ==========================================
 
-function drawHuman(x, y, character, angle = 0) {
-    const c = characters[character];
+function drawHuman(x, y, name, angle = 0) {
+
+    const c = characters[name];
 
     ctx.save();
+
     ctx.translate(x, y);
     ctx.rotate(angle);
 
     ctx.fillStyle = "rgba(0,0,0,.45)";
+
     ctx.beginPath();
     ctx.ellipse(0, 5, 15, 9, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -723,12 +865,14 @@ function drawHuman(x, y, character, angle = 0) {
     ctx.fillRect(2, 9, 9, 5);
 
     ctx.fillStyle = c.shirt;
+
     ctx.beginPath();
     ctx.ellipse(0, -5, 11, 15, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = c.skin;
     ctx.lineWidth = 5;
+
     ctx.beginPath();
     ctx.moveTo(-9, -12);
     ctx.lineTo(-13, -1);
@@ -744,18 +888,23 @@ function drawHuman(x, y, character, angle = 0) {
     ctx.fill();
 
     ctx.fillStyle = c.hair;
+
     ctx.beginPath();
     ctx.arc(0, -34, 10, Math.PI, Math.PI * 2);
     ctx.fill();
 
-    if (character === "Beverly") {
+    if (name === "Beverly") {
+
         ctx.beginPath();
+
         ctx.ellipse(-10, -27, 5, 17, .2, 0, Math.PI * 2);
         ctx.ellipse(10, -27, 5, 17, -.2, 0, Math.PI * 2);
+
         ctx.fill();
     }
 
     ctx.fillStyle = "#211714";
+
     ctx.beginPath();
     ctx.arc(-3, -30, 1.3, 0, Math.PI * 2);
     ctx.arc(3, -30, 1.3, 0, Math.PI * 2);
@@ -764,24 +913,34 @@ function drawHuman(x, y, character, angle = 0) {
     ctx.restore();
 }
 
+// ==========================================
+// DESENHO DO PENNYWISE
+// ==========================================
+
 function drawClown() {
+
     ctx.save();
+
     ctx.translate(clown.x, clown.y);
 
     ctx.fillStyle = "rgba(0,0,0,.5)";
+
     ctx.beginPath();
     ctx.ellipse(0, 8, 22, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#d4cbbb";
+
     ctx.fillRect(-11, -2, 9, 18);
     ctx.fillRect(3, -2, 9, 18);
 
     ctx.fillStyle = "#211714";
+
     ctx.fillRect(-15, 13, 13, 6);
     ctx.fillRect(3, 13, 13, 6);
 
     ctx.fillStyle = "#d5caba";
+
     ctx.beginPath();
     ctx.moveTo(-13, -10);
     ctx.lineTo(-19, 4);
@@ -793,11 +952,13 @@ function drawClown() {
     ctx.fill();
 
     ctx.fillStyle = "#e8dfd1";
+
     ctx.beginPath();
     ctx.ellipse(0, -27, 13, 15, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#b52a22";
+
     ctx.beginPath();
     ctx.arc(-13, -34, 8, 0, Math.PI * 2);
     ctx.arc(13, -34, 8, 0, Math.PI * 2);
@@ -813,31 +974,29 @@ function drawClown() {
     ctx.fill();
 
     ctx.fillStyle = "#17100d";
+
     ctx.beginPath();
     ctx.arc(-4, -29, 2, 0, Math.PI * 2);
     ctx.arc(4, -29, 2, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#c32720";
+
     ctx.beginPath();
     ctx.arc(0, -25, 3, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = "#9e211b";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, -22, 7, .1, Math.PI - .1);
-    ctx.stroke();
-
     ctx.restore();
 }
 
-// =====================================
-// OBJETOS
-// =====================================
+// ==========================================
+// DESENHO DOS OBJETOS
+// ==========================================
 
 function drawKeys() {
+
     keys.forEach(key => {
+
         if (key.collected) return;
 
         ctx.save();
@@ -865,13 +1024,22 @@ function drawKeys() {
 }
 
 function drawHidingSpots() {
+
     hidingSpots.forEach(spot => {
-        furniture(spot.x, spot.y, spot.w, spot.h, "#322017");
+        furniture(
+            spot.x,
+            spot.y,
+            spot.w,
+            spot.h,
+            "#322017"
+        );
     });
 }
 
 function drawChallenges() {
+
     challenges.forEach(item => {
+
         if (item.done) return;
 
         ctx.fillStyle = "#b79755";
@@ -884,14 +1052,22 @@ function drawChallenges() {
 }
 
 function drawExit() {
+
     ctx.fillStyle = "#26130f";
     ctx.fillRect(exitDoor.x - 25, exitDoor.y - 35, 50, 70);
 
     ctx.strokeStyle = "#a27a42";
     ctx.lineWidth = 4;
-    ctx.strokeRect(exitDoor.x - 25, exitDoor.y - 35, 50, 70);
+
+    ctx.strokeRect(
+        exitDoor.x - 25,
+        exitDoor.y - 35,
+        50,
+        70
+    );
 
     ctx.fillStyle = "#d3ac62";
+
     ctx.beginPath();
     ctx.arc(exitDoor.x + 14, exitDoor.y, 3, 0, Math.PI * 2);
     ctx.fill();
@@ -901,23 +1077,35 @@ function drawExit() {
     ctx.fillText("SAÍDA", exitDoor.x - 17, exitDoor.y + 52);
 }
 
-// =====================================
+// ==========================================
 // ILUMINAÇÃO
-// =====================================
+// ==========================================
 
 function drawLighting() {
+
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
 
     ctx.fillStyle = "rgba(0,0,0,.78)";
-    ctx.fillRect(camera.x, camera.y, width, height);
 
-    if (flashlight && !hidden) {
+    ctx.fillRect(
+        camera.x,
+        camera.y,
+        width,
+        height
+    );
+
+    if (flashlightOn && !hidden) {
+
         ctx.globalCompositeOperation = "destination-out";
 
         const light = ctx.createRadialGradient(
-            player.x, player.y, 12,
-            player.x, player.y, 240
+            player.x,
+            player.y,
+            12,
+            player.x,
+            player.y,
+            240
         );
 
         light.addColorStop(0, "rgba(0,0,0,1)");
@@ -925,6 +1113,7 @@ function drawLighting() {
         light.addColorStop(1, "rgba(0,0,0,0)");
 
         ctx.fillStyle = light;
+
         ctx.beginPath();
         ctx.arc(player.x, player.y, 240, 0, Math.PI * 2);
         ctx.fill();
@@ -933,11 +1122,12 @@ function drawLighting() {
     }
 }
 
-// =====================================
-// DESENHAR
-// =====================================
+// ==========================================
+// DESENHAR TUDO
+// ==========================================
 
 function draw() {
+
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
 
@@ -946,6 +1136,7 @@ function draw() {
     ctx.clearRect(0, 0, width, height);
 
     ctx.save();
+
     ctx.translate(-camera.x, -camera.y);
 
     drawFloor();
@@ -970,53 +1161,41 @@ function draw() {
     ctx.restore();
 }
 
-// =====================================
-// CÂMERA
-// =====================================
-
-function updateCamera() {
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
-
-    camera.x = Math.max(
-        0,
-        Math.min(WORLD.width - width, player.x - width / 2)
-    );
-
-    camera.y = Math.max(
-        0,
-        Math.min(WORLD.height - height, player.y - height / 2)
-    );
-}
-
-// =====================================
+// ==========================================
 // MENSAGENS
-// =====================================
+// ==========================================
+
+let messageTimeout = null;
 
 function showMessage(text) {
-    $("message").textContent = text;
 
-    clearTimeout(messageTimer);
+    message.textContent = text;
 
-    messageTimer = setTimeout(() => {
-        if (state === "playing") {
-            $("message").textContent = "Continue explorando a casa...";
+    clearTimeout(messageTimeout);
+
+    messageTimeout = setTimeout(() => {
+
+        if (gameState === "playing") {
+            message.textContent = "Continue explorando a casa...";
         }
+
     }, 3500);
 }
 
-// =====================================
+// ==========================================
 // SAÍDA
-// =====================================
+// ==========================================
 
 function checkExit() {
+
     const distance = Math.hypot(
         player.x - exitDoor.x,
         player.y - exitDoor.y
     );
 
     if (distance < 45) {
-        if (collectedKeys >= 3) {
+
+        if (keysCollected >= 3) {
             winGame();
         } else {
             showMessage("Você precisa encontrar as três chaves!");
@@ -1024,122 +1203,177 @@ function checkExit() {
     }
 }
 
-// =====================================
+// ==========================================
 // VITÓRIA E DERROTA
-// =====================================
+// ==========================================
 
-function endGame(won) {
-    if (state !== "playing") return;
+function finishGame(won) {
 
-    state = "finished";
-    stopLoop();
+    if (gameState !== "playing") return;
 
-    $("endTitle").textContent =
+    gameState = "finished";
+
+    stopAnimation();
+
+    document.getElementById("endTitle").textContent =
         won ? "VOCÊ ESCAPOU!" : "ELE TE ENCONTROU!";
 
-    $("endDescription").textContent =
+    document.getElementById("endDescription").textContent =
         won
-        ? "Você conseguiu escapar da casa. Mas ainda pode ouvir aquela risada..."
-        : "Pennywise encontrou você. Tente escapar novamente.";
+            ? "Você conseguiu escapar da casa. Mas ainda pode ouvir aquela risada..."
+            : "Pennywise encontrou você. Tente escapar novamente.";
 
-    $("endScreen").classList.remove("hidden");
+    endScreen.classList.remove("hidden");
 }
 
 function winGame() {
-    endGame(true);
+    finishGame(true);
 }
 
 function loseGame() {
-    endGame(false);
+    finishGame(false);
 }
 
-// =====================================
-// PAUSA
-// =====================================
+// ==========================================
+// PAUSAR E CONTINUAR
+// ==========================================
 
 function togglePause() {
-    if (state === "playing") {
-        state = "paused";
-        stopLoop();
-        $("pauseScreen").classList.remove("hidden");
+
+    if (gameState === "playing") {
+
+        gameState = "paused";
+
+        stopAnimation();
+
+        pauseScreen.classList.remove("hidden");
+
         return;
     }
 
-    if (state === "paused") {
-        $("pauseScreen").classList.add("hidden");
-        state = "playing";
-        startLoop();
+    if (gameState === "paused") {
+
+        pauseScreen.classList.add("hidden");
+
+        gameState = "playing";
+
+        startAnimation();
     }
 }
 
-function returnToMenu() {
-    stopLoop();
+// ==========================================
+// VOLTAR AO MENU
+// ==========================================
 
-    state = "menu";
+function returnToMenu() {
+
+    stopAnimation();
+
+    gameState = "menu";
 
     gameScreen.classList.add("hidden");
     menu.classList.remove("hidden");
 
-    $("pauseScreen").classList.add("hidden");
-    $("endScreen").classList.add("hidden");
+    pauseScreen.classList.add("hidden");
+    endScreen.classList.add("hidden");
 }
 
-// =====================================
-// LOOP PRINCIPAL
-// =====================================
+// ==========================================
+// ATUALIZAÇÃO DO JOGO
+// ==========================================
 
-function loop(timestamp) {
-    animationId = null;
-
-    if (state !== "playing") return;
-
-    const dt = Math.min((timestamp - lastTime) / 1000, 0.04);
-    lastTime = timestamp;
+function update(dt) {
 
     updatePlayer(dt);
+
     updateKeys();
+
     updateClown(dt);
+
     updateCamera();
 
     checkExit();
+}
 
-    if (state === "playing") {
+// ==========================================
+// ANIMAÇÃO
+// ==========================================
+
+function gameLoop(timestamp) {
+
+    animationFrame = null;
+
+    if (gameState !== "playing") return;
+
+    const dt = Math.min(
+        (timestamp - lastTime) / 1000,
+        0.04
+    );
+
+    lastTime = timestamp;
+
+    update(dt);
+
+    if (gameState === "playing") {
+
         draw();
-        animationId = requestAnimationFrame(loop);
+
+        animationFrame = requestAnimationFrame(gameLoop);
     }
 }
 
-// =====================================
-// LIGAR TODOS OS BOTÕES
-// =====================================
+function startAnimation() {
 
-function setupButtons() {
-    $("startButton").addEventListener("click", startGame);
+    stopAnimation();
 
-    $("pauseButton").addEventListener("click", togglePause);
-    $("resumeButton").addEventListener("click", togglePause);
+    lastTime = performance.now();
 
-    $("pauseRestartButton").addEventListener("click", startGame);
-    $("restartButton").addEventListener("click", startGame);
-
-    $("pauseExitButton").addEventListener("click", returnToMenu);
-    $("menuButton").addEventListener("click", returnToMenu);
+    animationFrame = requestAnimationFrame(gameLoop);
 }
 
-// =====================================
-// INICIALIZAÇÃO
-// =====================================
+function stopAnimation() {
 
-function initializeGame() {
-    setupCharacterButtons();
-    setupMobileControls();
-    setupButtons();
+    if (animationFrame !== null) {
 
-    prepareWorld();
-    resizeCanvas();
+        cancelAnimationFrame(animationFrame);
 
-    console.log("IT: The Haunted House carregado!");
-    console.log("Botões inicializados com sucesso.");
+        animationFrame = null;
+    }
 }
 
-initializeGame();
+// ==========================================
+// BOTÕES DO JOGO
+// ==========================================
+
+startButton.addEventListener("click", startGame);
+
+pauseButton.addEventListener("click", togglePause);
+
+resumeButton.addEventListener("click", togglePause);
+
+pauseRestartButton.addEventListener("click", startGame);
+
+restartButton.addEventListener("click", startGame);
+
+pauseExitButton.addEventListener("click", returnToMenu);
+
+menuButton.addEventListener("click", returnToMenu);
+
+// ==========================================
+// INICIAR CONTROLES MOBILE
+// ==========================================
+
+setupMobileControls();
+
+// ==========================================
+// INICIAR O JOGO
+// ==========================================
+
+createWorld();
+
+console.log("--------------------------------");
+console.log("IT - THE HAUNTED HOUSE");
+console.log("Jogo carregado!");
+console.log("Personagens disponíveis:", Object.keys(characters));
+console.log("Seleção de personagens ativa!");
+console.log("--------------------------------");
