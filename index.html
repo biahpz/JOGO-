@@ -1,0 +1,107 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT: Fuja da Casa</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- MENU INICIAL -->
+    <section id="menu" class="screen">
+        <div class="menu-content">
+            <p class="subtitle">UM PESADELO EM DERRY</p>
+            <h1>IT: FUJA DA CASA</h1>
+            <p class="description">
+                Você está preso na casa do palhaço.
+                Encontre as três chaves e escape antes que ele encontre você.
+            </p>
+
+            <h2>Escolha seu personagem</h2>
+
+            <div class="characters">
+                <button class="character selected" data-character="Bill">
+                    <span>👦</span>Bill
+                </button>
+                <button class="character" data-character="Beverly">
+                    <span>👧</span>Beverly
+                </button>
+                <button class="character" data-character="Ben">
+                    <span>👦</span>Ben
+                </button>
+                <button class="character" data-character="Richie">
+                    <span>🤓</span>Richie
+                </button>
+                <button class="character" data-character="Eddie">
+                    <span>😷</span>Eddie
+                </button>
+                <button class="character" data-character="Mike">
+                    <span>👦🏿</span>Mike
+                </button>
+                <button class="character" data-character="Stanley">
+                    <span>👦</span>Stanley
+                </button>
+            </div>
+
+            <button id="startButton" class="start-button">
+                ENTRAR NA CASA
+            </button>
+
+            <p class="warning">CUIDADO: ELE ESTÁ OBSERVANDO.</p>
+        </div>
+    </section>
+
+    <!-- TELA DO JOGO -->
+    <section id="gameScreen" class="screen hidden">
+
+        <header class="game-header">
+            <div>
+                <h2>IT: FUJA DA CASA</h2>
+                <p id="playerName">Personagem: Bill</p>
+            </div>
+
+            <div class="objectives">
+                <span id="keyCounter">🔑 Chaves: 0/3</span>
+                <span id="noiseStatus">🔊 Silêncio</span>
+            </div>
+        </header>
+
+        <main class="game-container">
+            <canvas id="gameCanvas"></canvas>
+
+            <div id="message" class="message">
+                Encontre as três chaves e escape!
+            </div>
+
+            <div id="scare" class="scare hidden">
+                <h1>ELE TE ENCONTROU!</h1>
+                <p>Você não conseguiu escapar...</p>
+                <button onclick="restartGame()">TENTAR NOVAMENTE</button>
+            </div>
+
+            <div id="victory" class="victory hidden">
+                <h1>VOCÊ ESCAPOU!</h1>
+                <p>Mas será que realmente acabou?</p>
+                <button onclick="restartGame()">JOGAR NOVAMENTE</button>
+            </div>
+        </main>
+
+        <footer class="controls">
+            <div>
+                <strong>CONTROLES</strong>
+                <p>W A S D ou setas: movimentar</p>
+                <p>SHIFT: correr</p>
+                <p>E: interagir / esconder</p>
+                <p>F: ligar ou desligar lanterna</p>
+            </div>
+
+            <button id="exitButton">SAIR DO JOGO</button>
+        </footer>
+
+    </section>
+
+    <script src="game.js"></script>
+</body>
+</html>
