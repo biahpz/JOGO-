@@ -88,6 +88,39 @@
     </div>
   </main>
 
-  <script type="module" src="./game.js"></script>
+  
+<script>
+document.addEventListener("click", function(event) {
+  const character = event.target.closest("[data-character]");
+
+  if (character) {
+    document.querySelectorAll("[data-character]").forEach(button => {
+      button.classList.remove("selected");
+    });
+
+    character.classList.add("selected");
+
+    const name = character.dataset.character;
+    document.querySelector("#selectedName").textContent =
+      "Personagem escolhido: " + name;
+
+    window.selectedCharacter = name;
+    return;
+  }
+
+  const actionButton = event.target.closest("[data-action]");
+
+  if (actionButton) {
+    window.dispatchEvent(new CustomEvent("game-action", {
+      detail: actionButton.dataset.action
+    }));
+  }
+});
+</script>
+
+<script type="module" src="./game.js"></script>
+</body>
+</html>
+
 </body>
 </html>
