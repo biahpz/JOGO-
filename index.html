@@ -5,7 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IT - The Haunted House</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="./style.css">
+    <script src="./game.js" defer></script>
 </head>
 <body>
 
@@ -16,9 +17,9 @@
             <h2>THE HAUNTED HOUSE</h2>
 
             <p class="intro">
-                Você entrou na casa errada.
-                Encontre as três chaves e escape.
-                Não deixe que ELE encontre você.
+                Você está preso na casa.
+                Encontre as três chaves e escape antes que
+                o palhaço encontre você.
             </p>
 
             <h3>ESCOLHA SEU PERSONAGEM</h3>
@@ -28,32 +29,26 @@
                     <span class="portrait bill"></span>
                     <span>Bill</span>
                 </button>
-
                 <button class="character" data-character="Beverly">
                     <span class="portrait beverly"></span>
                     <span>Beverly</span>
                 </button>
-
                 <button class="character" data-character="Ben">
                     <span class="portrait ben"></span>
                     <span>Ben</span>
                 </button>
-
                 <button class="character" data-character="Richie">
                     <span class="portrait richie"></span>
                     <span>Richie</span>
                 </button>
-
                 <button class="character" data-character="Eddie">
                     <span class="portrait eddie"></span>
                     <span>Eddie</span>
                 </button>
-
                 <button class="character" data-character="Mike">
                     <span class="portrait mike"></span>
                     <span>Mike</span>
                 </button>
-
                 <button class="character" data-character="Stanley">
                     <span class="portrait stanley"></span>
                     <span>Stanley</span>
@@ -64,7 +59,7 @@
                 COMEÇAR JOGO
             </button>
 
-            <p class="menu-warning">ELE ESTÁ ESPERANDO POR VOCÊ.</p>
+            <p class="warning">ELE ESTÁ ESPERANDO POR VOCÊ.</p>
         </div>
     </section>
 
@@ -86,15 +81,21 @@
             <canvas id="gameCanvas"></canvas>
 
             <div id="message" class="message">
-                Encontre as chaves e escape da casa.
+                Encontre as três chaves.
             </div>
 
             <div id="pauseScreen" class="overlay hidden">
                 <div class="overlay-panel">
                     <h2>JOGO PAUSADO</h2>
-                    <button id="resumeButton" class="main-button">CONTINUAR</button>
-                    <button id="pauseRestartButton" class="secondary-button">REINICIAR</button>
-                    <button id="pauseExitButton" class="secondary-button">MENU PRINCIPAL</button>
+                    <button id="resumeButton" class="main-button">
+                        CONTINUAR
+                    </button>
+                    <button id="pauseRestartButton" class="secondary-button">
+                        REINICIAR
+                    </button>
+                    <button id="pauseExitButton" class="secondary-button">
+                        MENU PRINCIPAL
+                    </button>
                 </div>
             </div>
 
@@ -102,12 +103,16 @@
                 <div class="overlay-panel">
                     <h1 id="endTitle">FIM DE JOGO</h1>
                     <p id="endDescription"></p>
-                    <button id="restartButton" class="main-button">JOGAR NOVAMENTE</button>
-                    <button id="menuButton" class="secondary-button">MENU PRINCIPAL</button>
+                    <button id="restartButton" class="main-button">
+                        JOGAR NOVAMENTE
+                    </button>
+                    <button id="menuButton" class="secondary-button">
+                        MENU PRINCIPAL
+                    </button>
                 </div>
             </div>
 
-            <div class="mobile-controls" id="mobileControls">
+            <div class="mobile-controls">
                 <div class="dpad">
                     <button data-move="up">▲</button>
                     <div>
@@ -126,7 +131,7 @@
         </main>
 
         <footer class="game-footer">
-            <span>WASD / SETAS: MOVIMENTAR</span>
+            <span>WASD / SETAS: ANDAR</span>
             <span>SHIFT: CORRER</span>
             <span>E: INTERAGIR</span>
             <span>F: LANTERNA</span>
@@ -135,6 +140,5 @@
 
     </section>
 
-    <script src="game.js"></script>
 </body>
 </html>
